@@ -282,54 +282,50 @@ const Index = () => {
       .filter(Boolean) as FolderItem[];
   }, [data.folders, searchQuery]);
 
-  const totalFolders = React.useMemo(() => {
-    const countFolders = (folders: FolderItem[]): number => {
-      return folders.reduce((count, folder) => count + 1 + countFolders(folder.subfolders), 0);
-    };
-    return countFolders(data.folders);
-  }, [data.folders]);
-
-  const totalLinks = React.useMemo(() => {
-    const countLinks = (folders: FolderItem[]): number => {
-      return folders.reduce((count, folder) => count + folder.links.length + countLinks(folder.subfolders), 0);
-    };
-    return countLinks(data.folders);
-  }, [data.folders]);
 
   return (
     <div className="min-h-screen bg-gradient-surface">
       {/* Header */}
       <header className="sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
-        <div className="container flex h-16 items-center px-4">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-lg bg-gradient-primary flex items-center justify-center">
+        <div className="container flex h-16 items-center px-4 gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-8 w-8 rounded-lg bg-gradient-primary flex items-center justify-center flex-shrink-0">
               <Folder className="h-5 w-5 text-white" />
             </div>
-            <div>
-              <h1 className="text-lg font-semibold text-foreground">Link Organizer</h1>
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-foreground truncate">Link Organizer</h1>
             </div>
           </div>
 
-          <div className="flex-1 max-w-md mx-8">
+          <div className="flex-1 max-w-md mx-2 sm:mx-4 lg:mx-8">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search folders and links..."
+                placeholder="Search..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
+                className="pl-10 text-sm"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             <Button
               variant="outline"
               size="sm"
               onClick={() => handleCreateFolder()}
+              className="hidden sm:flex"
             >
               <Plus className="h-4 w-4 mr-2" />
               New Folder
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => handleCreateFolder()}
+              className="sm:hidden"
+            >
+              <Plus className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
@@ -344,47 +340,6 @@ const Index = () => {
 
       {/* Main Content */}
       <main className="container px-4 py-6">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Folder className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Total Folders</p>
-                <p className="text-2xl font-semibold text-foreground">{totalFolders}</p>
-              </div>
-            </div>
-          </Card>
-          
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
-                <Link2 className="h-5 w-5 text-accent" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Total Links</p>
-                <p className="text-2xl font-semibold text-foreground">{totalLinks}</p>
-              </div>
-            </div>
-          </Card>
-          
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-secondary/10 flex items-center justify-center">
-                <Menu className="h-5 w-5 text-foreground" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Organization</p>
-                <p className="text-2xl font-semibold text-foreground">
-                  {data.settings.darkMode ? '🌙' : '☀️'} {data.settings.darkMode ? 'Dark' : 'Light'}
-                </p>
-              </div>
-            </div>
-          </Card>
-        </div>
-
         {/* Folder Tree */}
         <Card className="p-6">
           <FolderTree
