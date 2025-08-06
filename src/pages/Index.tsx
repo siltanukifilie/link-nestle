@@ -7,6 +7,8 @@ import { FolderTree } from '@/components/FolderTree';
 import { FolderDialog } from '@/components/FolderDialog';
 import { LinkDialog } from '@/components/LinkDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
+import { SharingDialog } from '@/components/SharingDialog';
+import { FloatingActionButton } from '@/components/FloatingActionButton';
 import { storage, AppData, FolderItem, LinkItem, generateId } from '@/lib/storage';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -25,6 +27,12 @@ const Index = () => {
     folderId?: string;
   }>({ open: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sharingDialog, setSharingDialog] = useState<{
+    open: boolean;
+    folderId?: string;
+    folderName?: string;
+    isShared?: boolean;
+  }>({ open: false });
   const { toast } = useToast();
 
   // Apply dark mode
@@ -104,7 +112,7 @@ const Index = () => {
     setFolderDialog({ open: true, parentId: parentId || null });
   };
 
-  const handleSaveFolder = (name: string, parentId: string | null) => {
+  const handleSaveFolder = (name: string, parentId: string | null, isShared?: boolean) => {
     if (folderDialog.folder) {
       // Edit existing folder
       updateData(prev => ({
@@ -139,13 +147,44 @@ const Index = () => {
 
       toast({
         title: "Folder created",
-        description: `"${name}" has been created successfully.`,
+        description: `"${name}" has been created successfully.${isShared ? ' Sharing enabled.' : ''}`,
       });
     }
   };
 
   const handleEditFolder = (folder: FolderItem) => {
     setFolderDialog({ open: true, folder });
+  };
+
+  const handleShareFolder = (folderId: string) => {
+    const findFolder = (folders: FolderItem[], id: string): FolderItem | null => {
+      for (const folder of folders) {
+        if (folder.id === id) return folder;
+        const found = findFolder(folder.subfolders, id);
+        if (found) return found;
+      }
+      return null;
+    };
+
+    const folder = findFolder(data.folders, folderId);
+    if (folder) {
+      setSharingDialog({
+        open: true,
+        folderId: folder.id,
+        folderName: folder.name,
+        isShared: false // In real implementation, this would come from database
+      });
+    }
+  };
+
+  const handleUpdateFolderSharing = (isShared: boolean) => {
+    // In a real implementation, this would update the folder's sharing status
+    toast({
+      title: isShared ? "Folder sharing enabled" : "Folder sharing disabled",
+      description: isShared 
+        ? "You can now invite collaborators to this folder." 
+        : "Collaborator access has been removed.",
+    });
   };
 
   const handleDeleteFolder = (folderId: string) => {
@@ -310,23 +349,26 @@ const Index = () => {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleCreateFolder()}
-              className="hidden sm:flex"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              New Folder
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => handleCreateFolder()}
-              className="sm:hidden"
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
+            {/* Hidden - replaced by FAB */}
+            <div className="hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleCreateFolder()}
+                className="hidden sm:flex"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                New Folder
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => handleCreateFolder()}
+                className="sm:hidden"
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
             <Button
               variant="ghost"
               size="icon"
@@ -351,8 +393,15 @@ const Index = () => {
             onEditLink={handleEditLink}
             onDeleteFolder={handleDeleteFolder}
             onDeleteLink={handleDeleteLink}
+            onShareFolder={handleShareFolder}
           />
         </Card>
+
+        {/* Floating Action Button */}
+        <FloatingActionButton
+          onCreateFolder={() => handleCreateFolder()}
+          onCreateLink={() => setLinkDialog({ open: true, folderId: '' })}
+        />
       </main>
 
       {/* Dialogs */}
@@ -383,6 +432,17 @@ const Index = () => {
         onImportData={handleImportData}
         onClearData={handleClearData}
       />
+
+      {sharingDialog.folderId && (
+        <SharingDialog
+          open={sharingDialog.open}
+          onClose={() => setSharingDialog({ open: false })}
+          folderId={sharingDialog.folderId}
+          folderName={sharingDialog.folderName || ''}
+          isShared={sharingDialog.isShared || false}
+          onUpdateSharing={handleUpdateFolderSharing}
+        />
+      )}
     </div>
   );
 };

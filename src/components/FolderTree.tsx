@@ -15,6 +15,7 @@ interface FolderTreeProps {
   onEditLink: (link: LinkItem, folderId: string) => void;
   onDeleteFolder: (folderId: string) => void;
   onDeleteLink: (linkId: string, folderId: string) => void;
+  onShareFolder?: (folderId: string) => void;
   level?: number;
 }
 
@@ -27,6 +28,7 @@ interface FolderNodeProps {
   onEditLink: (link: LinkItem, folderId: string) => void;
   onDeleteFolder: (folderId: string) => void;
   onDeleteLink: (linkId: string, folderId: string) => void;
+  onShareFolder?: (folderId: string) => void;
   level: number;
 }
 

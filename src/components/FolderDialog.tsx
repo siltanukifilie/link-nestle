@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { FolderItem } from '@/lib/storage';
 import { Folder } from 'lucide-react';
 
 interface FolderDialogProps {
   open: boolean;
   onClose: () => void;
-  onSave: (name: string, parentId: string | null) => void;
+  onSave: (name: string, parentId: string | null, isShared?: boolean) => void;
   folder?: FolderItem | null;
   folders: FolderItem[];
   parentId?: string | null;
@@ -43,6 +44,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [selectedParentId, setSelectedParentId] = useState<string | null>(null);
+  const [isShared, setIsShared] = useState(false);
   const [error, setError] = useState('');
 
   const isEditing = !!folder;
@@ -52,6 +54,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
     if (open) {
       setName(folder?.name || '');
       setSelectedParentId(parentId || folder?.parentId || null);
+      setIsShared(false); // Will be managed separately for existing folders
       setError('');
     }
   }, [open, folder, parentId]);
@@ -80,7 +83,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
       return;
     }
 
-    onSave(trimmedName, selectedParentId);
+    onSave(trimmedName, selectedParentId, isShared);
     onClose();
   };
 
@@ -119,6 +122,25 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
               <p className="text-sm text-destructive">{error}</p>
             )}
           </div>
+
+          {/* Sharing toggle for new folders */}
+          {!isEditing && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="sharing-toggle">Allow others to access this folder</Label>
+                  <p className="text-sm text-muted-foreground">
+                    You can invite collaborators after creating the folder
+                  </p>
+                </div>
+                <Switch
+                  id="sharing-toggle"
+                  checked={isShared}
+                  onCheckedChange={setIsShared}
+                />
+              </div>
+            </div>
+          )}
 
           {!isEditing && (
             <div className="space-y-2">
