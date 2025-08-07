@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronRight, ChevronDown, Folder, FolderOpen, Link2, Plus, MoreVertical, Edit, Trash2, ExternalLink } from 'lucide-react';
+import { ChevronRight, ChevronDown, Folder, FolderOpen, Link2, Plus, MoreVertical, Edit, Trash2, ExternalLink, Share2, GitBranch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { FolderItem, LinkItem } from '@/lib/storage';
+import { LinkRelation } from '@/components/LinkRelationDialog';
 import { cn } from '@/lib/utils';
 
 interface FolderTreeProps {
@@ -16,6 +18,9 @@ interface FolderTreeProps {
   onDeleteFolder: (folderId: string) => void;
   onDeleteLink: (linkId: string, folderId: string) => void;
   onShareFolder?: (folderId: string) => void;
+  onCreateRelation?: (sourceItem: { type: 'link' | 'folder'; id: string; name: string }) => void;
+  linkRelations?: LinkRelation[];
+  onDeleteRelation?: (relationId: string) => void;
   level?: number;
 }
 
@@ -29,6 +34,9 @@ interface FolderNodeProps {
   onDeleteFolder: (folderId: string) => void;
   onDeleteLink: (linkId: string, folderId: string) => void;
   onShareFolder?: (folderId: string) => void;
+  onCreateRelation?: (sourceItem: { type: 'link' | 'folder'; id: string; name: string }) => void;
+  linkRelations?: LinkRelation[];
+  onDeleteRelation?: (relationId: string) => void;
   level: number;
 }
 
@@ -37,11 +45,24 @@ const LinkNode: React.FC<{
   folderId: string;
   onEdit: (link: LinkItem, folderId: string) => void;
   onDelete: (linkId: string, folderId: string) => void;
+  onCreateRelation?: (sourceItem: { type: 'link' | 'folder'; id: string; name: string }) => void;
+  linkRelations?: LinkRelation[];
+  onDeleteRelation?: (relationId: string) => void;
   level: number;
-}> = ({ link, folderId, onEdit, onDelete, level }) => {
+}> = ({ link, folderId, onEdit, onDelete, onCreateRelation, linkRelations, onDeleteRelation, level }) => {
   const handleOpenLink = () => {
     window.open(link.url, '_blank', 'noopener,noreferrer');
   };
+
+  const getLinkRelations = () => {
+    if (!linkRelations) return [];
+    return linkRelations.filter(rel => 
+      (rel.sourceId === link.id && rel.sourceType === 'link') ||
+      (rel.targetId === link.id && rel.targetType === 'link')
+    );
+  };
+
+  const linkRelationsCount = getLinkRelations().length;
 
   return (
     <div 
@@ -53,7 +74,14 @@ const LinkNode: React.FC<{
     >
       <Link2 className="h-5 w-5 text-muted-foreground flex-shrink-0" />
       <div className="flex-1 min-w-0" onClick={handleOpenLink}>
-        <p className="text-base font-medium text-foreground truncate">{link.name}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-base font-medium text-foreground truncate">{link.name}</p>
+          {linkRelationsCount > 0 && (
+            <Badge variant="secondary" className="text-xs">
+              {linkRelationsCount} relations
+            </Badge>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground truncate">{link.url}</p>
       </div>
       <div className="opacity-0 group-hover:opacity-100 transition-smooth flex items-center gap-1">
@@ -76,6 +104,12 @@ const LinkNode: React.FC<{
               <Edit className="h-4 w-4 mr-2" />
               Edit Link
             </DropdownMenuItem>
+            {onCreateRelation && (
+              <DropdownMenuItem onClick={() => onCreateRelation({ type: 'link', id: link.id, name: link.name })}>
+                <GitBranch className="h-4 w-4 mr-2" />
+                Create Relation
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem 
               onClick={() => onDelete(link.id, folderId)}
@@ -100,9 +134,23 @@ const FolderNode: React.FC<FolderNodeProps> = ({
   onEditLink,
   onDeleteFolder,
   onDeleteLink,
+  onShareFolder,
+  onCreateRelation,
+  linkRelations,
+  onDeleteRelation,
   level,
 }) => {
   const hasContent = folder.subfolders.length > 0 || folder.links.length > 0;
+  
+  const getFolderRelations = () => {
+    if (!linkRelations) return [];
+    return linkRelations.filter(rel => 
+      (rel.sourceId === folder.id && rel.sourceType === 'folder') ||
+      (rel.targetId === folder.id && rel.targetType === 'folder')
+    );
+  };
+
+  const folderRelationsCount = getFolderRelations().length;
 
   return (
     <div className="animate-fade-in">
@@ -126,7 +174,14 @@ const FolderNode: React.FC<FolderNodeProps> = ({
           ) : (
             <Folder className="h-6 w-6 text-accent" />
           )}
-          <span className="text-base font-medium text-foreground">{folder.name}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-base font-medium text-foreground">{folder.name}</span>
+            {folderRelationsCount > 0 && (
+              <Badge variant="secondary" className="text-xs">
+                {folderRelationsCount} relations
+              </Badge>
+            )}
+          </div>
           <span className="text-xs text-muted-foreground">
             ({folder.links.length} links, {folder.subfolders.length} folders)
           </span>
@@ -157,6 +212,18 @@ const FolderNode: React.FC<FolderNodeProps> = ({
                 Add Link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              {onShareFolder && (
+                <DropdownMenuItem onClick={() => onShareFolder(folder.id)}>
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Share Folder
+                </DropdownMenuItem>
+              )}
+              {onCreateRelation && (
+                <DropdownMenuItem onClick={() => onCreateRelation({ type: 'folder', id: folder.id, name: folder.name })}>
+                  <GitBranch className="h-4 w-4 mr-2" />
+                  Create Relation
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => onEditFolder(folder)}>
                 <Edit className="h-4 w-4 mr-2" />
                 Rename Folder
@@ -183,6 +250,9 @@ const FolderNode: React.FC<FolderNodeProps> = ({
               folderId={folder.id}
               onEdit={onEditLink}
               onDelete={onDeleteLink}
+              onCreateRelation={onCreateRelation}
+              linkRelations={linkRelations}
+              onDeleteRelation={onDeleteRelation}
               level={level + 1}
             />
           ))}
@@ -198,6 +268,10 @@ const FolderNode: React.FC<FolderNodeProps> = ({
               onEditLink={onEditLink}
               onDeleteFolder={onDeleteFolder}
               onDeleteLink={onDeleteLink}
+              onShareFolder={onShareFolder}
+              onCreateRelation={onCreateRelation}
+              linkRelations={linkRelations}
+              onDeleteRelation={onDeleteRelation}
               level={level + 1}
             />
           ))}
@@ -216,6 +290,10 @@ export const FolderTree: React.FC<FolderTreeProps> = ({
   onEditLink,
   onDeleteFolder,
   onDeleteLink,
+  onShareFolder,
+  onCreateRelation,
+  linkRelations,
+  onDeleteRelation,
   level = 0,
 }) => {
   if (folders.length === 0) {
@@ -245,6 +323,10 @@ export const FolderTree: React.FC<FolderTreeProps> = ({
           onEditLink={onEditLink}
           onDeleteFolder={onDeleteFolder}
           onDeleteLink={onDeleteLink}
+          onShareFolder={onShareFolder}
+          onCreateRelation={onCreateRelation}
+          linkRelations={linkRelations}
+          onDeleteRelation={onDeleteRelation}
           level={level}
         />
       ))}

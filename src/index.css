@@ -8,46 +8,46 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    /* Material Design 3 inspired light theme */
-    --background: 248 250 252%;
-    --foreground: 226 29% 25%;
+    /* Light blue theme */
+    --background: 207 89% 96%;
+    --foreground: 208 24% 15%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 226 29% 25%;
+    --card: 210 100% 98%;
+    --card-foreground: 208 24% 15%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 226 29% 25%;
+    --popover: 210 100% 98%;
+    --popover-foreground: 208 24% 15%;
 
-    --primary: 217 91% 60%;
+    --primary: 207 89% 54%;
     --primary-foreground: 0 0% 98%;
-    --primary-hover: 217 91% 55%;
+    --primary-hover: 207 89% 48%;
 
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 226 29% 25%;
+    --secondary: 207 44% 93%;
+    --secondary-foreground: 208 24% 15%;
 
-    --muted: 220 14% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 207 44% 93%;
+    --muted-foreground: 207 16% 50%;
 
-    --accent: 208 76% 73%;
+    --accent: 195 84% 65%;
     --accent-foreground: 0 0% 98%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 217 91% 60%;
+    --border: 207 44% 88%;
+    --input: 207 44% 91%;
+    --ring: 207 89% 54%;
 
-    /* Custom design tokens */
-    --surface: 0 0% 98%;
-    --surface-variant: 220 14% 96%;
-    --outline: 220 13% 82%;
-    --outline-variant: 220 13% 88%;
+    /* Custom light blue design tokens */
+    --surface: 207 89% 97%;
+    --surface-variant: 207 44% 94%;
+    --outline: 207 34% 82%;
+    --outline-variant: 207 34% 88%;
     
-    /* Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(217 91% 60%), hsl(195 84% 65%));
-    --gradient-accent: linear-gradient(135deg, hsl(157 84% 60%), hsl(142 84% 65%));
-    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(220 14% 98%));
+    /* Light blue gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(207 89% 54%), hsl(195 84% 65%));
+    --gradient-accent: linear-gradient(135deg, hsl(195 84% 65%), hsl(183 84% 70%));
+    --gradient-surface: linear-gradient(180deg, hsl(210 100% 98%), hsl(207 89% 96%));
     
     /* Shadows */
     --shadow-sm: 0 1px 2px 0 hsl(220 13% 91% / 0.5);
@@ -114,10 +114,10 @@ All colors MUST be HSL.
     --outline: 219 15% 30%;
     --outline-variant: 219 15% 25%;
     
-    /* Dark gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(217 91% 70%), hsl(195 84% 75%));
-    --gradient-accent: linear-gradient(135deg, hsl(157 84% 70%), hsl(142 84% 75%));
-    --gradient-surface: linear-gradient(180deg, hsl(219 29% 12%), hsl(219 29% 8%));
+    /* Dark blue gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(207 89% 65%), hsl(195 84% 70%));
+    --gradient-accent: linear-gradient(135deg, hsl(195 84% 70%), hsl(183 84% 75%));
+    --gradient-surface: linear-gradient(180deg, hsl(219 29% 12%), hsl(207 40% 10%));
     
     /* Dark shadows */
     --shadow-sm: 0 1px 2px 0 hsl(219 29% 4% / 0.5);

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Settings, Menu, Folder, Link2, LogOut, User } from 'lucide-react';
+import { Plus, Search, Settings, Menu, Folder, Link2, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -9,18 +8,16 @@ import { FolderDialog } from '@/components/FolderDialog';
 import { LinkDialog } from '@/components/LinkDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { SharingDialog } from '@/components/SharingDialog';
+import { HeaderAuth } from '@/components/HeaderAuth';
+import { LinkRelationDialog, LinkRelation } from '@/components/LinkRelationDialog';
 import { FloatingActionButton } from '@/components/FloatingActionButton';
 import { storage, AppData, FolderItem, LinkItem, generateId } from '@/lib/storage';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { supabase } from '@/integrations/supabase/client';
-import { User as SupabaseUser } from '@supabase/supabase-js';
 
 const Index = () => {
-  const [user, setUser] = useState<SupabaseUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<AppData>(storage.get());
-  const navigate = useNavigate();
+  const [linkRelations, setLinkRelations] = useState<LinkRelation[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [folderDialog, setFolderDialog] = useState<{
     open: boolean;
@@ -39,33 +36,24 @@ const Index = () => {
     folderName?: string;
     isShared?: boolean;
   }>({ open: false });
+  const [relationDialog, setRelationDialog] = useState<{
+    open: boolean;
+    sourceItem?: { type: 'link' | 'folder'; id: string; name: string };
+  }>({ open: false });
   const { toast } = useToast();
 
-  // Check authentication status
+  // Load relations from localStorage
   useEffect(() => {
-    const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        navigate('/auth');
-      } else {
-        setUser(session.user);
-      }
-      setIsLoading(false);
-    };
+    const savedRelations = localStorage.getItem('linkRelations');
+    if (savedRelations) {
+      setLinkRelations(JSON.parse(savedRelations));
+    }
+  }, []);
 
-    checkAuth();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!session) {
-        navigate('/auth');
-      } else {
-        setUser(session.user);
-      }
-      setIsLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, [navigate]);
+  // Save relations to localStorage
+  useEffect(() => {
+    localStorage.setItem('linkRelations', JSON.stringify(linkRelations));
+  }, [linkRelations]);
 
   // Apply dark mode
   useEffect(() => {
@@ -353,25 +341,34 @@ const Index = () => {
       .filter(Boolean) as FolderItem[];
   }, [data.folders, searchQuery]);
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
+  const handleCreateRelation = (sourceItem: { type: 'link' | 'folder'; id: string; name: string }) => {
+    setRelationDialog({ open: true, sourceItem });
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-surface flex items-center justify-center">
-        <div className="text-center">
-          <div className="h-8 w-8 animate-spin border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
-  }
+  const handleSaveRelation = (relation: Omit<LinkRelation, 'id'>) => {
+    const newRelation: LinkRelation = {
+      ...relation,
+      id: generateId()
+    };
+    setLinkRelations(prev => [...prev, newRelation]);
+    toast({
+      title: "Relationship created",
+      description: `Created ${relation.relationType} relationship between ${relation.sourceName} and ${relation.targetName}.`,
+    });
+  };
+
+  const handleDeleteRelation = (relationId: string) => {
+    setLinkRelations(prev => prev.filter(rel => rel.id !== relationId));
+    toast({
+      title: "Relationship deleted",
+      description: "The relationship has been removed.",
+    });
+  };
 
   return (
     <div className="min-h-screen bg-gradient-surface">
       {/* Header */}
-      <header className="sticky top-0 z-50 w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
+      <header className="sticky top-0 z-50 w-full border-b border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
         <div className="container flex h-16 items-center px-4 gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center flex-shrink-0">
@@ -384,48 +381,45 @@ const Index = () => {
 
           <div className="flex-1 max-w-md mx-2 sm:mx-4 lg:mx-8">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-primary/60" />
               <Input
                 placeholder="Search..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 text-sm focus:ring-accent border-accent/30 focus:border-accent"
+                className="pl-10 text-sm bg-primary/5 border-primary/20 focus:border-primary focus:ring-primary/20 placeholder:text-primary/50"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            <div className="flex items-center gap-2">
-              {user?.email && (
-                <span className="text-sm text-muted-foreground hidden sm:inline">
-                  {user.email}
-                </span>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSettingsOpen(true)}
-                className="hover:bg-accent/20"
-              >
-                <Settings className="h-5 w-5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={handleSignOut}
-                className="hover:bg-destructive/20"
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
-            </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <HeaderAuth onSettingsClick={() => setSettingsOpen(true)} />
           </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="container px-4 py-6">
-        {/* Folder Tree */}
-        <Card className="p-6">
+        {/* Link Organizer Section */}
+        <Card className="p-6 bg-gradient-surface border-primary/10">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-lg bg-gradient-primary flex items-center justify-center">
+                <Folder className="h-5 w-5 text-white" />
+              </div>
+              <h2 className="text-2xl font-semibold text-foreground">My Links</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSettingsOpen(true)}
+                className="hover:bg-primary/10"
+              >
+                <Settings className="h-5 w-5" />
+              </Button>
+            </div>
+          </div>
+          
           <FolderTree
             folders={filteredFolders}
             onToggleFolder={handleToggleFolder}
@@ -436,6 +430,9 @@ const Index = () => {
             onDeleteFolder={handleDeleteFolder}
             onDeleteLink={handleDeleteLink}
             onShareFolder={handleShareFolder}
+            onCreateRelation={handleCreateRelation}
+            linkRelations={linkRelations}
+            onDeleteRelation={handleDeleteRelation}
           />
         </Card>
 
@@ -485,6 +482,15 @@ const Index = () => {
           onUpdateSharing={handleUpdateFolderSharing}
         />
       )}
+
+      <LinkRelationDialog
+        open={relationDialog.open}
+        onClose={() => setRelationDialog({ open: false })}
+        onSave={handleSaveRelation}
+        folders={data.folders}
+        sourceItem={relationDialog.sourceItem}
+        existingRelations={linkRelations}
+      />
     </div>
   );
 };
