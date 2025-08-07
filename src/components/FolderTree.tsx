@@ -51,10 +51,10 @@ const LinkNode: React.FC<{
       )}
       style={{ marginLeft: `${level * 20}px` }}
     >
-      <Link2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+      <Link2 className="h-5 w-5 text-muted-foreground flex-shrink-0" />
       <div className="flex-1 min-w-0" onClick={handleOpenLink}>
-        <p className="text-sm font-medium text-foreground truncate">{link.name}</p>
-        <p className="text-xs text-muted-foreground truncate">{link.url}</p>
+        <p className="text-base font-medium text-foreground truncate">{link.name}</p>
+        <p className="text-sm text-muted-foreground truncate">{link.url}</p>
       </div>
       <div className="opacity-0 group-hover:opacity-100 transition-smooth flex items-center gap-1">
         <Button
@@ -116,17 +116,17 @@ const FolderNode: React.FC<FolderNodeProps> = ({
         <div className="flex items-center gap-2 flex-1" onClick={() => onToggleFolder(folder.id)}>
           {hasContent && (
             folder.isExpanded ? (
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              <ChevronDown className="h-5 w-5 text-muted-foreground" />
             ) : (
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              <ChevronRight className="h-5 w-5 text-muted-foreground" />
             )
           )}
           {folder.isExpanded ? (
-            <FolderOpen className="h-5 w-5 text-accent" />
+            <FolderOpen className="h-6 w-6 text-accent" />
           ) : (
-            <Folder className="h-5 w-5 text-accent" />
+            <Folder className="h-6 w-6 text-accent" />
           )}
-          <span className="text-sm font-medium text-foreground">{folder.name}</span>
+          <span className="text-base font-medium text-foreground">{folder.name}</span>
           <span className="text-xs text-muted-foreground">
             ({folder.links.length} links, {folder.subfolders.length} folders)
           </span>
@@ -221,11 +221,11 @@ export const FolderTree: React.FC<FolderTreeProps> = ({
   if (folders.length === 0) {
     return (
       <Card className="p-8 text-center">
-        <Folder className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-foreground mb-2">No folders yet</h3>
-        <p className="text-muted-foreground mb-4">Create your first folder to start organizing your links</p>
+        <Folder className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+        <h3 className="text-xl font-medium text-foreground mb-2">No folders yet</h3>
+        <p className="text-base text-muted-foreground mb-4">Create your first folder to start organizing your links</p>
         <Button onClick={() => onCreateFolder()} className="bg-gradient-primary hover:bg-gradient-primary/90">
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="h-5 w-5 mr-2" />
           Create Folder
         </Button>
       </Card>
