@@ -13,9 +13,10 @@ import { useToast } from '@/hooks/use-toast';
 
 interface HeaderAuthProps {
   onSettingsClick: () => void;
+  showNameInsteadOfEmail?: boolean;
 }
 
-export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick }) => {
+export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNameInsteadOfEmail }) => {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authTab, setAuthTab] = useState('login');
@@ -113,7 +114,7 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick }) => {
           <Button variant="ghost" size="sm" className="gap-2 hover:bg-accent/20">
             <User className="h-4 w-4" />
             <span className="hidden sm:inline truncate max-w-32">
-              {user.email}
+              {showNameInsteadOfEmail ? (user.user_metadata?.full_name || 'Account') : user.email}
             </span>
           </Button>
         </DropdownMenuTrigger>

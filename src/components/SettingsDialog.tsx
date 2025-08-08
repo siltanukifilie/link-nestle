@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { Settings, Moon, Sun, Mail, Download, Upload, Trash2, Info, HelpCircle, Github, Heart } from 'lucide-react';
+import { Settings, Moon, Sun, Mail, Download, Upload, Trash2, Info, HelpCircle, Github, Heart, Shield } from 'lucide-react';
 import { AppData } from '@/lib/storage';
 import { useToast } from '@/hooks/use-toast';
 
@@ -30,7 +30,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onImportData,
   onClearData,
 }) => {
-  const [activeTab, setActiveTab] = useState<'general' | 'data' | 'about' | 'help'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'privacy' | 'data' | 'about' | 'help'>('general');
   const [importText, setImportText] = useState('');
   const { toast } = useToast();
 
@@ -97,6 +97,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const tabs = [
     { id: 'general', label: 'General', icon: Settings },
+    { id: 'privacy', label: 'Privacy', icon: Shield },
     { id: 'data', label: 'Data', icon: Download },
     { id: 'about', label: 'About', icon: Info },
     { id: 'help', label: 'Help', icon: HelpCircle },
@@ -203,6 +204,33 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         checked={settings.syncEnabled}
                         onCheckedChange={(checked) => onUpdateSettings({ syncEnabled: checked })}
                         disabled
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {activeTab === 'privacy' && (
+              <div className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Shield className="h-4 w-4" />
+                      Privacy & Security
+                    </CardTitle>
+                    <CardDescription>Control what is shown in the UI</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="show-name">Show name instead of email</Label>
+                        <p className="text-sm text-muted-foreground">When enabled, the header shows your name or a generic label instead of your email.</p>
+                      </div>
+                      <Switch
+                        id="show-name"
+                        checked={settings.showNameInsteadOfEmail}
+                        onCheckedChange={(checked) => onUpdateSettings({ showNameInsteadOfEmail: checked })}
                       />
                     </div>
                   </CardContent>

@@ -379,20 +379,19 @@ const Index = () => {
             </div>
           </div>
 
-          <div className="flex-1 max-w-md mx-2 sm:mx-4 lg:mx-8">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-primary/60" />
-              <Input
-                placeholder="Search..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 text-sm bg-primary/5 border-primary/20 focus:border-primary focus:ring-primary/20 placeholder:text-primary/50"
-              />
+          <div className="flex-1 mx-2 sm:mx-4 lg:mx-8">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-primary/60" />
+                <Input
+                  placeholder="Search..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 text-sm bg-primary/5 border-primary/20 focus:border-primary focus:ring-primary/20 placeholder:text-primary/50"
+                />
+              </div>
+              <HeaderAuth onSettingsClick={() => setSettingsOpen(true)} showNameInsteadOfEmail={data.settings.showNameInsteadOfEmail} />
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <HeaderAuth onSettingsClick={() => setSettingsOpen(true)} />
           </div>
         </div>
       </header>

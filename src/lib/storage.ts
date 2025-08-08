@@ -23,6 +23,7 @@ export interface AppData {
     darkMode: boolean;
     email: string | null;
     syncEnabled: boolean;
+    showNameInsteadOfEmail: boolean;
   };
 }
 
@@ -34,6 +35,7 @@ export const defaultData: AppData = {
     darkMode: false,
     email: null,
     syncEnabled: false,
+    showNameInsteadOfEmail: false,
   },
 };
 

@@ -49,7 +49,8 @@ const LinkNode: React.FC<{
   linkRelations?: LinkRelation[];
   onDeleteRelation?: (relationId: string) => void;
   level: number;
-}> = ({ link, folderId, onEdit, onDelete, onCreateRelation, linkRelations, onDeleteRelation, level }) => {
+  isLast: boolean;
+}> = ({ link, folderId, onEdit, onDelete, onCreateRelation, linkRelations, onDeleteRelation, level, isLast }) => {
   const handleOpenLink = () => {
     window.open(link.url, '_blank', 'noopener,noreferrer');
   };
@@ -67,12 +68,12 @@ const LinkNode: React.FC<{
   return (
     <div 
       className={cn(
-        "group flex items-center gap-2 p-2 rounded-lg hover:bg-surface transition-smooth cursor-pointer",
-        "animate-fade-in"
+        "group flex items-center gap-2 p-3 hover:bg-surface transition-smooth cursor-pointer",
+        "animate-fade-in",
+        !isLast && "border-b border-outline"
       )}
       style={{ marginLeft: `${level * 20}px` }}
     >
-      <Link2 className="h-5 w-5 text-muted-foreground flex-shrink-0" />
       <div className="flex-1 min-w-0" onClick={handleOpenLink}>
         <div className="flex items-center gap-2">
           <p className="text-base font-medium text-foreground truncate">{link.name}</p>
@@ -243,7 +244,7 @@ const FolderNode: React.FC<FolderNodeProps> = ({
 
       {folder.isExpanded && hasContent && (
         <div className="mt-2 space-y-1">
-          {folder.links.map((link) => (
+          {folder.links.map((link, idx) => (
             <LinkNode
               key={link.id}
               link={link}
@@ -254,6 +255,7 @@ const FolderNode: React.FC<FolderNodeProps> = ({
               linkRelations={linkRelations}
               onDeleteRelation={onDeleteRelation}
               level={level + 1}
+              isLast={idx === folder.links.length - 1}
             />
           ))}
           
