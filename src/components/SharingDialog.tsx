@@ -35,6 +35,12 @@ interface Collaborator {
   accepted_at: string | null;
 }
 
+const FOLDER_MAP_PREFIX = 'folder_map_';
+
+const getMappedFolderId = (localId: string) => localStorage.getItem(`${FOLDER_MAP_PREFIX}${localId}`);
+const setMappedFolderId = (localId: string, remoteId: string) => localStorage.setItem(`${FOLDER_MAP_PREFIX}${localId}`, remoteId);
+
+
 export const SharingDialog: React.FC<SharingDialogProps> = ({
   open,
   onClose,
@@ -48,23 +54,47 @@ export const SharingDialog: React.FC<SharingDialogProps> = ({
   const [newEmail, setNewEmail] = useState('');
   const [newRole, setNewRole] = useState<'viewer' | 'editor'>('viewer');
   const [isLoading, setIsLoading] = useState(false);
+  const [remoteFolderId, setRemoteFolderId] = useState<string | null>(getMappedFolderId(folderId));
 
   useEffect(() => {
-    if (open && isShared) {
-      loadCollaborators();
-    }
-  }, [open, folderId, isShared]);
+    const initRemote = async () => {
+      if (!open) return;
+      const mapped = getMappedFolderId(folderId);
+      if (mapped) {
+        setRemoteFolderId(mapped);
+        try {
+          const { data, error } = await supabase
+            .from('folders')
+            .select('is_shared')
+            .eq('id', mapped)
+            .single();
+          if (!error && data) {
+            setLocalIsShared(!!data.is_shared);
+            if (data.is_shared) await loadCollaborators(mapped);
+          }
+        } catch (e) {
+          console.error('Failed to load folder sharing state', e);
+        }
+      } else {
+        setLocalIsShared(false);
+        setCollaborators([]);
+      }
+    };
+    initRemote();
+  }, [open, folderId]);
 
   useEffect(() => {
     setLocalIsShared(isShared);
   }, [isShared]);
 
-  const loadCollaborators = async () => {
+  const loadCollaborators = async (id?: string) => {
+    const fid = id ?? remoteFolderId;
+    if (!fid) return;
     try {
       const { data, error } = await supabase
         .from('folder_collaborators')
         .select('*')
-        .eq('folder_id', folderId)
+        .eq('folder_id', fid)
         .order('invited_at', { ascending: false });
 
       if (error) throw error;
@@ -78,25 +108,42 @@ export const SharingDialog: React.FC<SharingDialogProps> = ({
   const handleSharingToggle = async (checked: boolean) => {
     setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('folders')
-        .update({ is_shared: checked })
-        .eq('id', folderId);
+      const { data: user } = await supabase.auth.getUser();
+      if (!user.user) throw new Error('Not authenticated');
 
-      if (error) throw error;
+      let fid = remoteFolderId;
+      if (!fid) {
+        // Create remote folder row to track sharing state
+        const { data, error } = await supabase
+          .from('folders')
+          .insert([{ name: folderName, created_by: user.user.id, is_shared: checked }])
+          .select('id')
+          .single();
+        if (error) throw error;
+        fid = data?.id as string;
+        setMappedFolderId(folderId, fid);
+        setRemoteFolderId(fid);
+      } else {
+        const { error } = await supabase
+          .from('folders')
+          .update({ is_shared: checked })
+          .eq('id', fid);
+        if (error) throw error;
+      }
 
       setLocalIsShared(checked);
       onUpdateSharing(checked);
       
-      if (!checked) {
+      if (!checked && fid) {
         // Remove all collaborators when turning off sharing
         const { error: deleteError } = await supabase
           .from('folder_collaborators')
           .delete()
-          .eq('folder_id', folderId);
-        
+          .eq('folder_id', fid);
         if (deleteError) throw deleteError;
         setCollaborators([]);
+      } else if (checked && fid) {
+        await loadCollaborators(fid);
       }
 
       toast.success(checked ? 'Folder sharing enabled' : 'Folder sharing disabled');
@@ -132,16 +179,30 @@ export const SharingDialog: React.FC<SharingDialogProps> = ({
       const { data: user } = await supabase.auth.getUser();
       if (!user.user) throw new Error('Not authenticated');
 
-      const { error } = await supabase
+      let fid = remoteFolderId;
+      if (!fid) {
+        const { data, error } = await supabase
+          .from('folders')
+          .insert([{ name: folderName, created_by: user.user.id, is_shared: true }])
+          .select('id')
+          .single();
+        if (error) throw error;
+        fid = data?.id as string;
+        setMappedFolderId(folderId, fid);
+        setRemoteFolderId(fid);
+        setLocalIsShared(true);
+      }
+
+      const { error: insertError } = await supabase
         .from('folder_collaborators')
-        .insert([{
-          folder_id: folderId,
+        .insert([{ 
+          folder_id: fid as string,
           user_email: newEmail,
           role: newRole,
           invited_by: user.user.id
         }]);
 
-      if (error) throw error;
+      if (insertError) throw insertError;
 
       setNewEmail('');
       setNewRole('viewer');
