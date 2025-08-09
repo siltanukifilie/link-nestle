@@ -11,21 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { FolderTree } from '@/components/FolderTree';
-import { FolderPasswordDialog } from '@/components/FolderPasswordDialog';
-  // Folder password dialog state
-  const [passwordDialog, setPasswordDialog] = useState<{ open: boolean; folder?: FolderItem | null }>({ open: false });
-
-  // Handler to open password dialog from FolderTree
-  const handleSetFolderPassword = (folder: FolderItem) => {
-    setPasswordDialog({ open: true, folder });
-  };
-
-  // Handler to save password (to be implemented: hash and store in Supabase)
-  const handleSaveFolderPassword = async (password: string) => {
-    // TODO: Hash password, update Supabase, update local state if needed
-    setPasswordDialog({ open: false });
-    toast({ title: 'Password set', description: 'Folder password has been set.' });
-  };
 import { FolderDialog } from '@/components/FolderDialog';
 import { LinkDialog } from '@/components/LinkDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -605,13 +590,9 @@ const Index = () => {
             onCreateRelation={handleCreateRelation}
             linkRelations={linkRelations}
             onDeleteRelation={handleDeleteRelation}
-            onSetPassword={handleSetFolderPassword}
+            // onSetPassword removed
           />
-      <FolderPasswordDialog
-        open={passwordDialog.open}
-        onClose={() => setPasswordDialog({ open: false })}
-        onSave={handleSaveFolderPassword}
-      />
+      {/* FolderPasswordDialog removed */}
         </Card>
 
         {/* Floating Action Button */}

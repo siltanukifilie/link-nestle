@@ -22,7 +22,6 @@ interface FolderTreeProps {
   linkRelations?: LinkRelation[];
   onDeleteRelation?: (relationId: string) => void;
   level?: number;
-  onSetPassword?: (folder: FolderItem) => void;
 }
 
 interface FolderNodeProps {
@@ -214,10 +213,7 @@ const FolderNode: React.FC<FolderNodeProps> = ({
                 Add Link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => onSetPassword && onSetPassword(folder)}>
-                <Shield className="h-4 w-4 mr-2" />
-                Set Password
-              </DropdownMenuItem>
+              {/* Password menu item removed */}
               {onShareFolder && (
                 <DropdownMenuItem onClick={() => onShareFolder(folder.id)}>
                   <Share2 className="h-4 w-4 mr-2" />

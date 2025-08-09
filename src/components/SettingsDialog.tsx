@@ -35,9 +35,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'general' | 'privacy' | 'data' | 'about' | 'help'>('general');
   const [importText, setImportText] = useState('');
-  const [locked, setLocked] = useState(!!settings.password); // locked if password is set
-  const [passwordInput, setPasswordInput] = useState('');
-  const [lockError, setLockError] = useState('');
+  // No password, lock, or authentication state
   const { toast } = useToast();
 
   // Handler for importing data
@@ -82,43 +80,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     });
   };
 
-  // Lock screen logic
-  if (locked && open) {
-    return (
-      <Dialog open={open} onOpenChange={onClose}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5" /> Enter Password
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <Input
-              id="unlock-password"
-              type="password"
-              value={passwordInput}
-              onChange={e => { setPasswordInput(e.target.value); setLockError(''); }}
-              placeholder="Enter your password"
-              autoFocus
-              onKeyDown={e => { if (e.key === 'Enter') handleUnlock(); }}
-            />
-            {lockError && <div className="text-xs text-red-500">{lockError}</div>}
-            <Button className="w-full" onClick={handleUnlock}>OK</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
-  function handleUnlock() {
-    if (passwordInput === (settings.password || '')) {
-      setLocked(false);
-      setPasswordInput('');
-      setLockError('');
-    } else {
-      setLockError('Incorrect password.');
-    }
-  }
+  // Removed global password lock logic
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -228,12 +190,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <p className="text-sm text-muted-foreground">
                     All your folders and links are private and only accessible by you.
                   </p>
-                  <div className="space-y-2">
-                    <Label>Folder Passwords</Label>
-                    <p className="text-xs text-muted-foreground">
-                      You can set up a password for each folder individually from the folder options.
-                    </p>
-                  </div>
                 </CardContent>
               </Card>
             </div>
