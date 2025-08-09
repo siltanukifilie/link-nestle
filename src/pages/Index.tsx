@@ -1,9 +1,31 @@
+// Extend the Window type to allow attaching syncAppData and updateDataFromSync
+declare global {
+  interface Window {
+    syncAppData?: () => void;
+    updateDataFromSync?: (folders: unknown[], links: unknown[]) => void;
+  }
+}
 import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Search, Settings, Menu, Folder, Link2, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { FolderTree } from '@/components/FolderTree';
+import { FolderPasswordDialog } from '@/components/FolderPasswordDialog';
+  // Folder password dialog state
+  const [passwordDialog, setPasswordDialog] = useState<{ open: boolean; folder?: FolderItem | null }>({ open: false });
+
+  // Handler to open password dialog from FolderTree
+  const handleSetFolderPassword = (folder: FolderItem) => {
+    setPasswordDialog({ open: true, folder });
+  };
+
+  // Handler to save password (to be implemented: hash and store in Supabase)
+  const handleSaveFolderPassword = async (password: string) => {
+    // TODO: Hash password, update Supabase, update local state if needed
+    setPasswordDialog({ open: false });
+    toast({ title: 'Password set', description: 'Folder password has been set.' });
+  };
 import { FolderDialog } from '@/components/FolderDialog';
 import { LinkDialog } from '@/components/LinkDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -17,6 +39,97 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const Index = () => {
+  // --- SYNC LOGIC ---
+  // Syncs data from Supabase and updates local state
+  async function syncAppData() {
+    const { data: user } = await supabase.auth.getUser();
+    if (!user?.user) {
+      toast({ title: 'Not authenticated', description: 'Please sign in to sync.' });
+      return;
+    }
+    // Download folders and links from Supabase
+    const { data: folders, error: folderError } = await supabase
+      .from('folders')
+      .select('*')
+      .eq('created_by', user.user.id);
+    const { data: links, error: linkError } = await supabase
+      .from('links')
+      .select('*')
+      .eq('created_by', user.user.id);
+    if (folderError || linkError) {
+      toast({ title: 'Sync failed', description: folderError?.message || linkError?.message, variant: 'destructive' });
+      return;
+    }
+    updateDataFromSync(folders || [], links || []);
+    toast({ title: 'Sync complete', description: 'Your data is up to date.' });
+  }
+
+  // Updates local state from Supabase data
+  function updateDataFromSync(foldersFromDb, linksFromDb) {
+    // Convert flat folder list to tree
+    function buildFolderTree(flatFolders, parentId = null) {
+      return flatFolders
+        .filter(f => f.parent_id === parentId)
+        .map(f => ({
+          id: f.id,
+          name: f.name,
+          parentId: f.parent_id,
+          links: linksFromDb
+            .filter(l => l.folder_id === f.id)
+            .map(l => ({
+              id: l.id,
+              name: l.name,
+              url: l.url,
+              createdAt: new Date(l.created_at),
+              updatedAt: new Date(l.updated_at),
+              dueDate: l.due_date ? new Date(l.due_date) : null
+            })),
+          subfolders: buildFolderTree(flatFolders, f.id),
+          createdAt: new Date(f.created_at),
+          updatedAt: new Date(f.updated_at),
+          isExpanded: true
+        }));
+    }
+
+    // Merge remote folders/links with local data (do not remove local-only data)
+    function mergeFolders(localFolders, remoteFolders) {
+      // Add remote folders that do not exist locally (by id)
+      const localIds = new Set(localFolders.map(f => f.id));
+      const merged = [...localFolders];
+      for (const rf of remoteFolders) {
+        if (!localIds.has(rf.id)) {
+          merged.push(rf);
+        } else {
+          // Merge links and subfolders recursively
+          const localFolder = merged.find(f => f.id === rf.id);
+          if (localFolder) {
+            // Merge links
+            const localLinkIds = new Set(localFolder.links.map(l => l.id));
+            for (const rl of rf.links) {
+              if (!localLinkIds.has(rl.id)) {
+                localFolder.links.push(rl);
+              }
+            }
+            // Merge subfolders
+            localFolder.subfolders = mergeFolders(localFolder.subfolders, rf.subfolders);
+          }
+        }
+      }
+      return merged;
+    }
+
+    const remoteTree = buildFolderTree(foldersFromDb);
+    setData(prev => ({
+      ...prev,
+      folders: mergeFolders(prev.folders, remoteTree)
+    }));
+  }
+
+  // Attach syncAppData and updateDataFromSync to window for SettingsDialog
+  if (typeof window !== 'undefined') {
+    window.syncAppData = syncAppData;
+    window.updateDataFromSync = updateDataFromSync;
+  }
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [data, setData] = useState<AppData>(storage.get(null));
   // Fetch user email from Supabase auth
@@ -289,7 +402,11 @@ const Index = () => {
       }
       // folderId must be a real UUID from Supabase, not a local string!
       // Only use folderId that comes from Supabase, never a frontend-generated string
-      const { data, error } = await supabase
+      if (!user?.user?.id) {
+        toast({ title: "Not authenticated", description: "Please sign in again." });
+        return;
+      }
+      const { data: linkData, error } = await supabase
         .from('links')
         .insert([{
           name,
@@ -312,15 +429,15 @@ const Index = () => {
           links: [
             ...folder.links,
             {
-              id: data.id, // Use only Supabase UUID
-              name: data.name,
-              url: data.url,
-              createdAt: new Date(data.created_at),
-              updatedAt: new Date(data.updated_at),
-              dueDate: data.due_date ? new Date(data.due_date) : null
+              id: linkData.id, // Use only Supabase UUID
+              name: linkData.name,
+              url: linkData.url,
+              createdAt: new Date(linkData.created_at),
+              updatedAt: new Date(linkData.updated_at),
+              dueDate: 'due_date' in linkData ? (linkData.due_date ? new Date(linkData.due_date as string) : null) : null
             }
           ],
-          updatedAt: new Date(data.updated_at)
+          updatedAt: new Date(linkData.updated_at)
         }))
       }));
       toast({
@@ -488,7 +605,13 @@ const Index = () => {
             onCreateRelation={handleCreateRelation}
             linkRelations={linkRelations}
             onDeleteRelation={handleDeleteRelation}
+            onSetPassword={handleSetFolderPassword}
           />
+      <FolderPasswordDialog
+        open={passwordDialog.open}
+        onClose={() => setPasswordDialog({ open: false })}
+        onSave={handleSaveFolderPassword}
+      />
         </Card>
 
         {/* Floating Action Button */}

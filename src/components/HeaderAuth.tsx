@@ -114,7 +114,7 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
           <Button variant="ghost" size="sm" className="gap-2 hover:bg-accent/20">
             <User className="h-4 w-4" />
             <span className="hidden sm:inline truncate max-w-32">
-              {showNameInsteadOfEmail ? (user.user_metadata?.full_name || 'Account') : user.email}
+              {user.user_metadata?.full_name || 'Account'}
             </span>
           </Button>
         </DropdownMenuTrigger>

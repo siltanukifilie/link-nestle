@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, ChevronDown, Folder, FolderOpen, Link2, Plus, MoreVertical, Edit, Trash2, ExternalLink, Share2, GitBranch } from 'lucide-react';
+import { ChevronRight, ChevronDown, Folder, FolderOpen, Link2, Plus, MoreVertical, Edit, Trash2, ExternalLink, Share2, GitBranch, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ interface FolderTreeProps {
   linkRelations?: LinkRelation[];
   onDeleteRelation?: (relationId: string) => void;
   level?: number;
+  onSetPassword?: (folder: FolderItem) => void;
 }
 
 interface FolderNodeProps {
@@ -213,6 +214,10 @@ const FolderNode: React.FC<FolderNodeProps> = ({
                 Add Link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => onSetPassword && onSetPassword(folder)}>
+                <Shield className="h-4 w-4 mr-2" />
+                Set Password
+              </DropdownMenuItem>
               {onShareFolder && (
                 <DropdownMenuItem onClick={() => onShareFolder(folder.id)}>
                   <Share2 className="h-4 w-4 mr-2" />
