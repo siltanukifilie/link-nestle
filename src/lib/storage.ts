@@ -4,6 +4,7 @@ export interface LinkItem {
   url: string;
   createdAt: Date;
   updatedAt: Date;
+  dueDate?: Date | null;
 }
 
 export interface FolderItem {
@@ -27,7 +28,9 @@ export interface AppData {
   };
 }
 
-const STORAGE_KEY = 'link-organizer-data';
+function getStorageKey(email: string | null) {
+  return email ? `link-organizer-data-${email}` : 'link-organizer-data';
+}
 
 export const defaultData: AppData = {
   folders: [],
@@ -39,10 +42,11 @@ export const defaultData: AppData = {
   },
 };
 
+
 export const storage = {
-  get(): AppData {
+  get(email: string | null = null): AppData {
     try {
-      const data = localStorage.getItem(STORAGE_KEY);
+      const data = localStorage.getItem(getStorageKey(email));
       if (data) {
         const parsed = JSON.parse(data);
         // Convert date strings back to Date objects
@@ -68,24 +72,24 @@ export const storage = {
     return defaultData;
   },
 
-  set(data: AppData): void {
+  set(data: AppData, email: string | null = null): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(getStorageKey(email), JSON.stringify(data));
     } catch (error) {
       console.error('Failed to save data to localStorage:', error);
     }
   },
 
-  export(): string {
-    const data = this.get();
+  export(email: string | null = null): string {
+    const data = this.get(email);
     return JSON.stringify(data, null, 2);
   },
 
-  import(jsonData: string): boolean {
+  import(jsonData: string, email: string | null = null): boolean {
     try {
       const data = JSON.parse(jsonData);
       if (data && typeof data === 'object') {
-        this.set({ ...defaultData, ...data });
+        this.set({ ...defaultData, ...data }, email);
         return true;
       }
     } catch (error) {
@@ -94,8 +98,8 @@ export const storage = {
     return false;
   },
 
-  clear(): void {
-    localStorage.removeItem(STORAGE_KEY);
+  clear(email: string | null = null): void {
+    localStorage.removeItem(getStorageKey(email));
   },
 };
 

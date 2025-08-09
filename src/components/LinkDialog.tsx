@@ -5,12 +5,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FolderItem, LinkItem } from '@/lib/storage';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 import { Link2, ExternalLink } from 'lucide-react';
 
 interface LinkDialogProps {
   open: boolean;
   onClose: () => void;
-  onSave: (name: string, url: string, folderId: string) => void;
+  onSave: (name: string, url: string, folderId: string, dueDate?: Date | null) => void;
   link?: LinkItem | null;
   folderId?: string;
   folders: FolderItem[];
@@ -47,6 +51,7 @@ const normalizeUrl = (url: string): string => {
   return url;
 };
 
+
 export const LinkDialog: React.FC<LinkDialogProps> = ({
   open,
   onClose,
@@ -58,7 +63,10 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [selectedFolderId, setSelectedFolderId] = useState('');
+  const [dueDate, setDueDate] = useState<Date | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; url?: string; folder?: string }>({});
+  const { toast } = useToast();
 
   const isEditing = !!link;
   const flatFolders = flattenFolders(folders);
@@ -68,6 +76,7 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
       setName(link?.name || '');
       setUrl(link?.url || '');
       setSelectedFolderId(folderId || '');
+      setDueDate(link?.dueDate ? new Date(link.dueDate) : null);
       setErrors({});
     }
   }, [open, link, folderId]);
@@ -97,7 +106,7 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
     if (!validateForm()) return;
 
     const normalizedUrl = normalizeUrl(url.trim());
-    onSave(name.trim(), normalizedUrl, selectedFolderId);
+    onSave(name.trim(), normalizedUrl, selectedFolderId, dueDate);
     onClose();
   };
 
@@ -112,6 +121,17 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
     if (url) {
       const testUrl = normalizeUrl(url);
       window.open(testUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleDueDateChange = (date: Date | undefined) => {
+    setDueDate(date ?? null);
+    setCalendarOpen(false);
+    if (date) {
+      toast({
+        title: 'Due date set',
+        description: `Due date: ${date.toLocaleDateString()}`,
+      });
     }
   };
 
@@ -201,6 +221,30 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
               <p className="text-sm text-destructive">{errors.folder}</p>
             )}
           </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="link-due-date">Due Date (optional)</Label>
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant={dueDate ? 'outline' : 'secondary'}
+                className="w-full justify-start text-left font-normal"
+                onClick={() => setCalendarOpen((v) => !v)}
+                type="button"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {dueDate ? dueDate.toLocaleDateString() : <span>Pick a date</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-0">
+              <Calendar
+                mode="single"
+                selected={dueDate ?? undefined}
+                onSelect={handleDueDateChange}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
         </div>
 
         <DialogFooter>

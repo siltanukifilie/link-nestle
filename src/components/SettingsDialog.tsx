@@ -192,7 +192,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                         For future sync features
                       </p>
                     </div>
-                    
+
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">
                         <Label>Sync (Coming Soon)</Label>
@@ -208,6 +208,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </div>
                   </CardContent>
                 </Card>
+
               </div>
             )}
 

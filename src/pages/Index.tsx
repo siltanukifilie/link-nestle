@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Search, Settings, Menu, Folder, Link2, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,11 +12,28 @@ import { HeaderAuth } from '@/components/HeaderAuth';
 import { LinkRelationDialog, LinkRelation } from '@/components/LinkRelationDialog';
 import { FloatingActionButton } from '@/components/FloatingActionButton';
 import { storage, AppData, FolderItem, LinkItem, generateId } from '@/lib/storage';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const Index = () => {
-  const [data, setData] = useState<AppData>(storage.get());
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [data, setData] = useState<AppData>(storage.get(null));
+  // Fetch user email from Supabase auth
+  useEffect(() => {
+    const fetchUser = async () => {
+      const { data: user } = await supabase.auth.getUser();
+      setUserEmail(user?.user?.email ?? null);
+    };
+    fetchUser();
+    // Listen for auth changes
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email ?? null);
+    });
+    return () => {
+      listener?.subscription.unsubscribe();
+    };
+  }, []);
   const [linkRelations, setLinkRelations] = useState<LinkRelation[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [folderDialog, setFolderDialog] = useState<{
@@ -42,18 +59,23 @@ const Index = () => {
   }>({ open: false });
   const { toast } = useToast();
 
-  // Load relations from localStorage
+
+  // Load relations from localStorage (per user)
   useEffect(() => {
-    const savedRelations = localStorage.getItem('linkRelations');
+    if (!userEmail) return;
+    const savedRelations = localStorage.getItem(`linkRelations-${userEmail}`);
     if (savedRelations) {
       setLinkRelations(JSON.parse(savedRelations));
+    } else {
+      setLinkRelations([]);
     }
-  }, []);
+  }, [userEmail]);
 
-  // Save relations to localStorage
+  // Save relations to localStorage (per user)
   useEffect(() => {
-    localStorage.setItem('linkRelations', JSON.stringify(linkRelations));
-  }, [linkRelations]);
+    if (!userEmail) return;
+    localStorage.setItem(`linkRelations-${userEmail}`, JSON.stringify(linkRelations));
+  }, [linkRelations, userEmail]);
 
   // Apply dark mode
   useEffect(() => {
@@ -64,14 +86,15 @@ const Index = () => {
     }
   }, [data.settings.darkMode]);
 
-  // Save data to storage whenever it changes
+  // Save data to storage whenever it changes (per user)
   useEffect(() => {
-    storage.set(data);
-  }, [data]);
+    storage.set(data, userEmail);
+  }, [data, userEmail]);
 
-  const updateData = (updater: (prev: AppData) => AppData) => {
-    setData(updater);
-  };
+  // Helper to update data and ensure correct user context
+  const updateData = useCallback((updater: (prev: AppData) => AppData) => {
+    setData(prev => updater(prev));
+  }, []);
 
   // Helper function to find and update a folder recursively
   const findAndUpdateFolder = (
@@ -132,9 +155,9 @@ const Index = () => {
     setFolderDialog({ open: true, parentId: parentId || null });
   };
 
-  const handleSaveFolder = (name: string, parentId: string | null, isShared?: boolean) => {
+  const handleSaveFolder = async (name: string, parentId: string | null, isShared?: boolean) => {
     if (folderDialog.folder) {
-      // Edit existing folder
+      // Edit existing folder (local only, as per current logic)
       updateData(prev => ({
         ...prev,
         folders: findAndUpdateFolder(prev.folders, folderDialog.folder!.id, (folder) => ({
@@ -148,23 +171,39 @@ const Index = () => {
         description: `"${name}" has been updated successfully.`,
       });
     } else {
-      // Create new folder
-      const newFolder: FolderItem = {
-        id: generateId(),
-        name,
-        parentId,
-        links: [],
-        subfolders: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        isExpanded: true
-      };
-
+      // Create new folder in Supabase
+      const { data: user } = await supabase.auth.getUser();
+      if (!user?.user) {
+        toast({ title: "Not authenticated" });
+        return;
+      }
+      const { data, error } = await supabase
+        .from('folders')
+        .insert([{
+          name,
+          created_by: user.user.id,
+          is_shared: isShared ?? false,
+        }])
+        .select()
+        .single();
+      if (error) {
+        toast({ title: "Error", description: error.message });
+        return;
+      }
+      // Optionally update local state with the new folder from Supabase (with real UUID)
       updateData(prev => ({
         ...prev,
-        folders: addFolderToParent(prev.folders, newFolder, parentId)
+        folders: addFolderToParent(prev.folders, {
+          id: data.id, // Use only Supabase UUID
+          name: data.name,
+          parentId,
+          links: [],
+          subfolders: [],
+          createdAt: new Date(data.created_at),
+          updatedAt: new Date(data.updated_at),
+          isExpanded: true
+        }, parentId)
       }));
-
       toast({
         title: "Folder created",
         description: `"${name}" has been created successfully.${isShared ? ' Sharing enabled.' : ''}`,
@@ -222,16 +261,16 @@ const Index = () => {
     setLinkDialog({ open: true, folderId });
   };
 
-  const handleSaveLink = (name: string, url: string, folderId: string) => {
+  const handleSaveLink = async (name: string, url: string, folderId: string, dueDate?: Date | null) => {
     if (linkDialog.link) {
-      // Edit existing link
+      // Edit existing link (local only, as per current logic)
       updateData(prev => ({
         ...prev,
         folders: findAndUpdateFolder(prev.folders, folderId, (folder) => ({
           ...folder,
           links: folder.links.map(link =>
             link.id === linkDialog.link!.id
-              ? { ...link, name, url, updatedAt: new Date() }
+              ? { ...link, name, url, updatedAt: new Date(), dueDate }
               : link
           ),
           updatedAt: new Date()
@@ -242,24 +281,48 @@ const Index = () => {
         description: `"${name}" has been updated successfully.`,
       });
     } else {
-      // Create new link
-      const newLink: LinkItem = {
-        id: generateId(),
-        name,
-        url,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-
+      // Create new link in Supabase
+      const { data: user } = await supabase.auth.getUser();
+      if (!user?.user) {
+        toast({ title: "Not authenticated" });
+        return;
+      }
+      // folderId must be a real UUID from Supabase, not a local string!
+      // Only use folderId that comes from Supabase, never a frontend-generated string
+      const { data, error } = await supabase
+        .from('links')
+        .insert([{
+          name,
+          url,
+          folder_id: folderId, // This must be a Supabase UUID
+          created_by: user.user.id,
+          due_date: dueDate ? dueDate.toISOString() : null,
+        }])
+        .select()
+        .single();
+      if (error) {
+        toast({ title: "Error", description: error.message });
+        return;
+      }
+      // Optionally update local state with the new link from Supabase (with real UUID)
       updateData(prev => ({
         ...prev,
         folders: findAndUpdateFolder(prev.folders, folderId, (folder) => ({
           ...folder,
-          links: [...folder.links, newLink],
-          updatedAt: new Date()
+          links: [
+            ...folder.links,
+            {
+              id: data.id, // Use only Supabase UUID
+              name: data.name,
+              url: data.url,
+              createdAt: new Date(data.created_at),
+              updatedAt: new Date(data.updated_at),
+              dueDate: data.due_date ? new Date(data.due_date) : null
+            }
+          ],
+          updatedAt: new Date(data.updated_at)
         }))
       }));
-
       toast({
         title: "Link added",
         description: `"${name}" has been added successfully.`,
@@ -294,37 +357,34 @@ const Index = () => {
   };
 
   const handleExportData = (): string => {
-    return storage.export();
+    return storage.export(userEmail);
   };
 
   const handleImportData = (jsonData: string): boolean => {
-    const success = storage.import(jsonData);
+    const success = storage.import(jsonData, userEmail);
     if (success) {
-      setData(storage.get());
+      setData(storage.get(userEmail));
     }
     return success;
   };
 
   const handleClearData = () => {
-    storage.clear();
-    setData(storage.get());
+    storage.clear(userEmail);
+    setData(storage.get(userEmail));
   };
 
   // Filter folders based on search query
   const filteredFolders = React.useMemo(() => {
     if (!searchQuery.trim()) return data.folders;
-    
     const filterFolder = (folder: FolderItem): FolderItem | null => {
       const nameMatches = folder.name.toLowerCase().includes(searchQuery.toLowerCase());
       const linkMatches = folder.links.some(link => 
         link.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         link.url.toLowerCase().includes(searchQuery.toLowerCase())
       );
-      
       const filteredSubfolders = folder.subfolders
         .map(filterFolder)
         .filter(Boolean) as FolderItem[];
-      
       if (nameMatches || linkMatches || filteredSubfolders.length > 0) {
         return {
           ...folder,
@@ -332,10 +392,8 @@ const Index = () => {
           isExpanded: true // Expand folders with matches
         };
       }
-      
       return null;
     };
-    
     return data.folders
       .map(filterFolder)
       .filter(Boolean) as FolderItem[];
@@ -365,6 +423,9 @@ const Index = () => {
     });
   };
 
+  // If userEmail is not loaded yet, show nothing (or a loading state)
+  if (userEmail === undefined) return null;
+
   return (
     <div className="min-h-screen bg-gradient-surface">
       {/* Header */}
@@ -375,7 +436,7 @@ const Index = () => {
               <Folder className="h-6 w-6 text-white" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-foreground truncate">Link Organizer</h1>
+              <h1 className="text-xl font-semibold text-foreground truncate">OrganizeMe</h1>
             </div>
           </div>
 
@@ -398,15 +459,10 @@ const Index = () => {
 
       {/* Main Content */}
       <main className="container px-4 py-6">
-        {/* Link Organizer Section */}
+        {/* OrganizeMe Section */}
         <Card className="p-6 bg-gradient-surface border-primary/10">
           <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-gradient-primary flex items-center justify-center">
-                <Folder className="h-5 w-5 text-white" />
-              </div>
-              <h2 className="text-2xl font-semibold text-foreground">My Links</h2>
-            </div>
+            <h2 className="text-2xl font-semibold text-foreground">My Links</h2>
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
