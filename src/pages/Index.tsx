@@ -116,23 +116,51 @@ const Index = () => {
     window.updateDataFromSync = updateDataFromSync;
   }
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [data, setData] = useState<AppData>(storage.get(null));
   // Fetch user email from Supabase auth and load user-specific data
   useEffect(() => {
     const fetchUser = async () => {
-      const { data: user } = await supabase.auth.getUser();
-      const email = user?.user?.email ?? null;
+      const { data: userData } = await supabase.auth.getUser();
+      const email = userData?.user?.email ?? null;
+      const uid = userData?.user?.id ?? null;
       setUserEmail(email);
-      // Load data for this specific user
+      setUserId(uid);
+      // Load local data for this specific user
       setData(storage.get(email));
+      // Try to load cloud backup for this user
+      if (uid) {
+        const { data: backup }: any = await (supabase as any)
+          .from('app_backups')
+          .select('data')
+          .eq('user_id', uid)
+          .single();
+        if (backup?.data) {
+          setData({ ...storage.get(email), ...backup.data });
+        }
+      }
     };
     fetchUser();
     // Listen for auth changes
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const email = session?.user?.email ?? null;
+      const uid = session?.user?.id ?? null;
       setUserEmail(email);
-      // Load data for this specific user when auth changes
+      setUserId(uid);
+      // Load local data for this specific user when auth changes
       setData(storage.get(email));
+      if (uid) {
+        supabase
+          .from('app_backups')
+          .select('data')
+          .eq('user_id', uid)
+          .single()
+          .then(({ data: backup }) => {
+            if (backup?.data) {
+              setData({ ...storage.get(email), ...backup.data });
+            }
+          });
+      }
     });
     return () => {
       listener?.subscription.unsubscribe();
@@ -190,10 +218,15 @@ const Index = () => {
     }
   }, [data.settings.darkMode]);
 
-  // Save data to storage whenever it changes (per user)
+  // Save data to storage whenever it changes (per user) and sync to cloud when logged in
   useEffect(() => {
     storage.set(data, userEmail);
-  }, [data, userEmail]);
+    if (userId) {
+      supabase
+        .from('app_backups')
+        .upsert({ user_id: userId, data }, { onConflict: 'user_id' });
+    }
+  }, [data, userEmail, userId]);
 
   // Helper to update data and ensure correct user context
   const updateData = useCallback((updater: (prev: AppData) => AppData) => {

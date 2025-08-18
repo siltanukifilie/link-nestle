@@ -96,6 +96,35 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
       });
     }
 
+  setLoading(false);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/` },
+    });
+    if (error) {
+      toast({ title: "Google sign-in failed", description: error.message, variant: "destructive" });
+    }
+    setLoading(false);
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email) {
+      toast({ title: "Enter your email", description: "Please enter your email to reset your password." });
+      return;
+    }
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) {
+      toast({ title: "Reset failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Reset email sent", description: "Check your inbox for the password reset link." });
+    }
     setLoading(false);
   };
 
@@ -201,8 +230,16 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
                     required
                   />
                 </div>
+                <div className="text-right">
+                  <Button type="button" variant="link" className="px-0" onClick={handleForgotPassword}>
+                    Forgot password?
+                  </Button>
+                </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Signing in...' : 'Sign In'}
+                </Button>
+                <Button type="button" variant="outline" className="w-full mt-2" onClick={handleGoogleSignIn} disabled={loading}>
+                  Continue with Google
                 </Button>
               </form>
             </TabsContent>
@@ -233,6 +270,9 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? 'Creating account...' : 'Create Account'}
+                </Button>
+                <Button type="button" variant="outline" className="w-full mt-2" onClick={handleGoogleSignIn} disabled={loading}>
+                  Continue with Google
                 </Button>
               </form>
             </TabsContent>

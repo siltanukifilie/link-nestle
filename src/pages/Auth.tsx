@@ -123,6 +123,55 @@ const Auth = () => {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/` }
+      });
+      if (error) {
+        toast({
+          title: "Google sign-in failed",
+          description: error.message,
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email) {
+      toast({
+        title: "Enter your email",
+        description: "Please enter your email to reset your password.",
+      });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) {
+        toast({
+          title: "Reset failed",
+          description: error.message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Reset email sent",
+          description: "Check your inbox for the password reset link.",
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-surface flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
@@ -168,6 +217,11 @@ const Auth = () => {
                     required
                   />
                 </div>
+                <div className="text-right">
+                  <Button type="button" variant="link" className="px-0" onClick={handleForgotPassword}>
+                    Forgot password?
+                  </Button>
+                </div>
                 <Button 
                   type="submit" 
                   className="w-full" 
@@ -175,6 +229,15 @@ const Auth = () => {
                 >
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Sign In
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  className="w-full mt-2" 
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
+                >
+                  Continue with Google
                 </Button>
               </form>
             </TabsContent>
@@ -211,6 +274,15 @@ const Auth = () => {
                 >
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Create Account
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  className="w-full mt-2" 
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
+                >
+                  Continue with Google
                 </Button>
               </form>
             </TabsContent>
