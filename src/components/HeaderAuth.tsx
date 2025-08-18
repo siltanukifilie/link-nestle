@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
-import { User as SupabaseUser } from '@supabase/supabase-js';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 
 interface HeaderAuthProps {
@@ -148,7 +148,7 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
       <Dialog open={authDialogOpen} onOpenChange={setAuthDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Welcome to Link Organizer</DialogTitle>
+            <DialogTitle>Welcome to OrganizeMe</DialogTitle>
           </DialogHeader>
           
           <Tabs value={authTab} onValueChange={setAuthTab}>

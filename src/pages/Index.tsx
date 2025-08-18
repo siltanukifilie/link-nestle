@@ -117,16 +117,22 @@ const Index = () => {
   }
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [data, setData] = useState<AppData>(storage.get(null));
-  // Fetch user email from Supabase auth
+  // Fetch user email from Supabase auth and load user-specific data
   useEffect(() => {
     const fetchUser = async () => {
       const { data: user } = await supabase.auth.getUser();
-      setUserEmail(user?.user?.email ?? null);
+      const email = user?.user?.email ?? null;
+      setUserEmail(email);
+      // Load data for this specific user
+      setData(storage.get(email));
     };
     fetchUser();
     // Listen for auth changes
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserEmail(session?.user?.email ?? null);
+      const email = session?.user?.email ?? null;
+      setUserEmail(email);
+      // Load data for this specific user when auth changes
+      setData(storage.get(email));
     });
     return () => {
       listener?.subscription.unsubscribe();
