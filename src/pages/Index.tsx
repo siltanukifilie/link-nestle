@@ -544,7 +544,12 @@ const Index = () => {
               <Folder className="h-6 w-6 text-white" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-foreground truncate">OrganizeMe</h1>
+              <h1 
+                className="text-xl font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors" 
+                onClick={() => setSettingsOpen(true)}
+              >
+                OrganizeMe
+              </h1>
             </div>
           </div>
 

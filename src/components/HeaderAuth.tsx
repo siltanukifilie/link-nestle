@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogIn, User, LogOut, Settings as SettingsIcon } from 'lucide-react';
+import { LogIn, User, LogOut, Settings as SettingsIcon, MessageCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -135,15 +135,35 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
 
   return (
     <>
-      <Button 
-        variant="outline" 
-        size="sm" 
-        onClick={() => setAuthDialogOpen(true)}
-        className="gap-2 border-primary/30 hover:bg-primary/10"
-      >
-        <LogIn className="h-4 w-4" />
-        Sign In
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => window.open('mailto:sltanukifile@gmail.com?subject=OrganizeMe Feedback', '_blank')}
+          className="gap-2 hover:bg-primary/10"
+        >
+          <MessageCircle className="h-4 w-4" />
+          <span className="hidden sm:inline">Feedback</span>
+        </Button>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => toast({ title: "Rate OrganizeMe", description: "Feature coming soon!" })}
+          className="gap-2 hover:bg-primary/10"
+        >
+          <Star className="h-4 w-4" />
+          <span className="hidden sm:inline">Rate</span>
+        </Button>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => setAuthDialogOpen(true)}
+          className="gap-2 border-primary/30 hover:bg-primary/10"
+        >
+          <LogIn className="h-4 w-4" />
+          Sign In
+        </Button>
+      </div>
 
       <Dialog open={authDialogOpen} onOpenChange={setAuthDialogOpen}>
         <DialogContent className="sm:max-w-md">
