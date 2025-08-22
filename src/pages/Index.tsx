@@ -126,19 +126,8 @@ const Index = () => {
       const uid = userData?.user?.id ?? null;
       setUserEmail(email);
       setUserId(uid);
-      // Load local data for this specific user
+  // Load local data for this specific user
       setData(storage.get(email));
-      // Try to load cloud backup for this user
-      if (uid) {
-        const { data: backup }: any = await (supabase as any)
-          .from('app_backups')
-          .select('data')
-          .eq('user_id', uid)
-          .single();
-        if (backup?.data) {
-          setData({ ...storage.get(email), ...backup.data });
-        }
-      }
     };
     fetchUser();
     // Listen for auth changes
@@ -149,18 +138,6 @@ const Index = () => {
       setUserId(uid);
       // Load local data for this specific user when auth changes
       setData(storage.get(email));
-      if (uid) {
-        supabase
-          .from('app_backups')
-          .select('data')
-          .eq('user_id', uid)
-          .single()
-          .then(({ data: backup }) => {
-            if (backup?.data) {
-              setData({ ...storage.get(email), ...backup.data });
-            }
-          });
-      }
     });
     return () => {
       listener?.subscription.unsubscribe();
@@ -218,15 +195,10 @@ const Index = () => {
     }
   }, [data.settings.darkMode]);
 
-  // Save data to storage whenever it changes (per user) and sync to cloud when logged in
+  // Save data to storage whenever it changes (per user)
   useEffect(() => {
     storage.set(data, userEmail);
-    if (userId) {
-      supabase
-        .from('app_backups')
-        .upsert({ user_id: userId, data }, { onConflict: 'user_id' });
-    }
-  }, [data, userEmail, userId]);
+  }, [data, userEmail]);
 
   // Helper to update data and ensure correct user context
   const updateData = useCallback((updater: (prev: AppData) => AppData) => {

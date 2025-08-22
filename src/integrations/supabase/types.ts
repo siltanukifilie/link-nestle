@@ -7,16 +7,38 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "13.0.4"
   }
   public: {
     Tables: {
+      app_backups: {
+        Row: {
+          data: Json
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          data: Json
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       folder_collaborators: {
         Row: {
           accepted_at: string | null
+          due_date: string | null
           folder_id: string
           id: string
           invited_at: string
@@ -26,6 +48,7 @@ export type Database = {
         }
         Insert: {
           accepted_at?: string | null
+          due_date?: string | null
           folder_id: string
           id?: string
           invited_at?: string
@@ -35,6 +58,7 @@ export type Database = {
         }
         Update: {
           accepted_at?: string | null
+          due_date?: string | null
           folder_id?: string
           id?: string
           invited_at?: string
@@ -86,6 +110,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          due_date: string | null
           folder_id: string
           id: string
           name: string
@@ -95,6 +120,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          due_date?: string | null
           folder_id: string
           id?: string
           name: string
@@ -104,6 +130,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          due_date?: string | null
           folder_id?: string
           id?: string
           name?: string
