@@ -22,6 +22,7 @@ import { storage, AppData, FolderItem, LinkItem, generateId } from '@/lib/storag
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useNavigate } from 'react-router-dom';
 
 const Index = () => {
   // --- SYNC LOGIC ---
@@ -115,34 +116,52 @@ const Index = () => {
     window.syncAppData = syncAppData;
     window.updateDataFromSync = updateDataFromSync;
   }
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [data, setData] = useState<AppData>(storage.get(null));
-  // Fetch user email from Supabase auth and load user-specific data
-  useEffect(() => {
-    const fetchUser = async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      const email = userData?.user?.email ?? null;
-      const uid = userData?.user?.id ?? null;
+const [userEmail, setUserEmail] = useState<string | null>(null);
+const [userId, setUserId] = useState<string | null>(null);
+const [data, setData] = useState<AppData>(storage.get(null));
+const navigate = useNavigate();
+// Fetch user email from Supabase auth and load user-specific data
+useEffect(() => {
+  let mounted = true;
+
+  // Set up listener FIRST
+  const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!mounted) return;
+    if (!session?.user) {
+      navigate('/auth');
+      return;
+    }
+    const email = session.user.email ?? null;
+    const uid = session.user.id ?? null;
+    setUserEmail(email);
+    setUserId(uid);
+    // Load local data for this specific user when auth changes
+    setData(storage.get(email));
+  });
+
+  // THEN check current user
+  const init = async () => {
+    const { data: userData } = await supabase.auth.getUser();
+    const email = userData?.user?.email ?? null;
+    const uid = userData?.user?.id ?? null;
+    if (!uid) {
+      navigate('/auth');
+      return;
+    }
+    if (mounted) {
       setUserEmail(email);
       setUserId(uid);
-  // Load local data for this specific user
+      // Load local data for this specific user
       setData(storage.get(email));
-    };
-    fetchUser();
-    // Listen for auth changes
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const email = session?.user?.email ?? null;
-      const uid = session?.user?.id ?? null;
-      setUserEmail(email);
-      setUserId(uid);
-      // Load local data for this specific user when auth changes
-      setData(storage.get(email));
-    });
-    return () => {
-      listener?.subscription.unsubscribe();
-    };
-  }, []);
+    }
+  };
+  init();
+
+  return () => {
+    mounted = false;
+    listener?.subscription.unsubscribe();
+  };
+}, [navigate]);
   const [linkRelations, setLinkRelations] = useState<LinkRelation[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [folderDialog, setFolderDialog] = useState<{
