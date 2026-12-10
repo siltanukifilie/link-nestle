@@ -1,0 +1,72 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      ORGANIZEME_TRUST_PROXY: "true"
+      ORGANIZEME_NATIVE_ORIGINS: ${ORGANIZEME_NATIVE_ORIGINS:-}
+      ORGANIZEME_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN in .env.production}
+    volumes:
+      - account_data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  backups:
+    build:
+      context: .
+      target: api
+    command: ["node", "server/backup-worker.mjs"]
+    environment:
+      ORGANIZEME_BACKUP_DIR: /backups
+      ORGANIZEME_BACKUP_DAYS: "7"
+    volumes:
+      - account_data:/data
+      - account_backups:/backups
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "const fs=require('fs');try{process.exit(Date.now()-Number(fs.readFileSync('/backups/last-success','utf8'))<90000000?0:1)}catch{process.exit(1)}"]
+      interval: 1h
+      timeout: 5s
+      retries: 1
+      start_period: 2m
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  account_data:
+  account_backups:
+  caddy_data:
+  caddy_config:

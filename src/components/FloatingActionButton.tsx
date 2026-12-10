@@ -24,7 +24,7 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
     <TooltipProvider>
       <div className={cn("fixed bottom-6 right-6 z-50", className)}>
         {/* Action buttons - appear when expanded */}
-        <div className={cn(
+        <div aria-hidden={!isExpanded} className={cn(
           "flex flex-col gap-3 mb-4 transition-all duration-300 ease-bounce",
           isExpanded ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-75 translate-y-4 pointer-events-none"
         )}>
@@ -34,6 +34,8 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
               <Button
                 size="icon"
                 variant="secondary"
+                aria-label="Add folder"
+                tabIndex={isExpanded ? 0 : -1}
                 onClick={() => {
                   onCreateFolder();
                   setIsExpanded(false);
@@ -54,6 +56,8 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
               <Button
                 size="icon"
                 variant="secondary"
+                aria-label="Add link"
+                tabIndex={isExpanded ? 0 : -1}
                 onClick={() => {
                   onCreateLink();
                   setIsExpanded(false);
@@ -74,6 +78,8 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
           <TooltipTrigger asChild>
             <Button
               size="icon"
+              aria-label={isExpanded ? "Close add menu" : "Add items"}
+              aria-expanded={isExpanded}
               onClick={toggleExpanded}
               className={cn(
                 "h-14 w-14 rounded-full shadow-elevation-3 bg-gradient-primary hover:bg-primary-hover transition-all duration-300 ease-bounce",

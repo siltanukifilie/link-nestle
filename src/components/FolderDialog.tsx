@@ -1,3 +1,4 @@
+import { localMode } from '@/lib/local-mode';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -95,7 +96,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md animate-scale-in">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Folder className="h-5 w-5 text-accent" />
@@ -124,7 +125,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
           </div>
 
           {/* Sharing toggle for new folders */}
-          {!isEditing && (
+          {!isEditing && !localMode && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">

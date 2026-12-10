@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Save to OrganizeMe</title><link rel="icon" href="icons/icon48.png"><link rel="stylesheet" href="popup.css"></head>
+<body><main><header><img src="icons/icon48.png" alt="" width="40" height="40"><div><h1>OrganizeMe</h1><p>One less distraction. One place to find it.</p></div></header>
+<h2>Save a link</h2><p id="hint">Getting details from this page…</p>
+<form id="save-form"><label for="name">Title</label><input id="name" maxlength="300" required>
+<label for="url">Link</label><input id="url" type="url" required placeholder="https://example.com">
+<label for="description">Description <span>(optional)</span></label><textarea id="description" rows="3" maxlength="1000"></textarea>
+<label for="importance">Importance</label><select id="importance"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select>
+<label for="deadline">Deadline <span>(optional, local time)</span></label><input id="deadline" type="datetime-local"><label for="notification">Notification for this link</label><select id="notification"><option value="default">Use reminder time from Settings</option><option value="off">Off for this link</option><option value="5">5 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select><p class="footnote">Requires a deadline and enabled deadline notifications in organizer Settings.</p>
+<label for="folder">Save to</label><select id="folder"></select>
+<div id="new-folder-wrap" hidden><label for="new-folder">New folder name</label><input id="new-folder" maxlength="120" placeholder="e.g. Reading list"></div>
+<p id="status" role="status" aria-live="polite"></p><button id="save" type="submit" disabled>Save to OrganizeMe</button></form>
+<button id="open" class="secondary" type="button">Open my organizer</button><p class="footnote">Saved only in this Chrome profile.</p></main><script type="module" src="popup.js"></script></body></html>

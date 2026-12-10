@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "OrganizeMe",
+  "version": "1.17.0",
+  "description": "Less distraction. More direction. Bring your scattered links into one organized space.",
+  "action": {
+    "default_title": "Save to OrganizeMe",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "alarms",
+    "storage"
+  ],
+  "optional_permissions": [
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8787/*"
+  ]
+}

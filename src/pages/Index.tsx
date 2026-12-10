@@ -1,3 +1,13 @@
+import { editLink, allFolders } from '@/lib/organize';
+import { webUrl } from '../../extension/capture.js';
+import { NotesDialog } from '@/components/NotesDialog';
+import { parseBackup } from '@/lib/backup';
+import { NativeTools, sharedLink } from '@/lib/native-tools';
+import { isMobileApp, persistMobileStorage } from '@/lib/mobile';
+import { useAccount, saveAccount, reviveData, flushAccount, refreshAccount } from '@/lib/account';
+import { syncDeadlines } from '@/lib/reminders';
+import { filterFolders, ImportanceFilter } from '@/lib/filter-folders';
+import { BrandLogo } from '@/components/BrandLogo';
 // Extend the Window type to allow attaching syncAppData and updateDataFromSync
 declare global {
   interface Window {
@@ -18,16 +28,19 @@ import { SharingDialog } from '@/components/SharingDialog';
 import { HeaderAuth } from '@/components/HeaderAuth';
 import { LinkRelationDialog, LinkRelation } from '@/components/LinkRelationDialog';
 import { FloatingActionButton } from '@/components/FloatingActionButton';
-import { storage, AppData, FolderItem, LinkItem, generateId } from '@/lib/storage';
+import { storage, ensureInbox, defaultData, AppData, FolderItem, LinkItem, generateId } from '@/lib/storage';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { localMode } from '@/lib/local-mode';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 
 const Index = () => {
+  const account = useAccount();
   // --- SYNC LOGIC ---
   // Syncs data from Supabase and updates local state
   async function syncAppData() {
+    if (localMode) return;
     const { data: user } = await supabase.auth.getUser();
     if (!user?.user) {
       toast({ title: 'Not authenticated', description: 'Please sign in to sync.' });
@@ -118,10 +131,16 @@ const Index = () => {
   }
 const [userEmail, setUserEmail] = useState<string | null>(null);
 const [userId, setUserId] = useState<string | null>(null);
-const [data, setData] = useState<AppData>(storage.get(null));
+const [storageError, setStorageError] = useState('');
+const [data, setData] = useState<AppData>(() => account.data ? ensureInbox(account.data) : storage.get(null));
 const navigate = useNavigate();
+useEffect(() => {
+ if(account.user && account.data) {setData(ensureInbox(account.data));setLinkRelations(account.data.relations || []);}
+}, [account.data, account.user]);
+
 // Fetch user email from Supabase auth and load user-specific data
 useEffect(() => {
+  if (localMode) return;
   let mounted = true;
 
   // Set up listener FIRST
@@ -162,8 +181,15 @@ useEffect(() => {
     listener?.subscription.unsubscribe();
   };
 }, [navigate]);
-  const [linkRelations, setLinkRelations] = useState<LinkRelation[]>([]);
+  const [linkRelations, setLinkRelations] = useState<LinkRelation[]>(() => {
+    if (account.data) return account.data.relations || [];
+    if (!localMode) return [];
+    try { return JSON.parse(localStorage.getItem('linkRelations-local') || '[]'); }
+    catch { return []; }
+  });
   const [searchQuery, setSearchQuery] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [importanceFilter, setImportanceFilter] = useState<ImportanceFilter>('all');
   const [folderDialog, setFolderDialog] = useState<{
     open: boolean;
     folder?: FolderItem | null;
@@ -172,9 +198,11 @@ useEffect(() => {
   const [linkDialog, setLinkDialog] = useState<{
     open: boolean;
     link?: LinkItem | null;
+    draft?: {name: string; url: string};
     folderId?: string;
   }>({ open: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [sharingDialog, setSharingDialog] = useState<{
     open: boolean;
     folderId?: string;
@@ -190,8 +218,9 @@ useEffect(() => {
 
   // Load relations from localStorage (per user)
   useEffect(() => {
-    if (!userEmail) return;
-    const savedRelations = localStorage.getItem(`linkRelations-${userEmail}`);
+    if (localMode) return;
+    if (!userEmail && !localMode) return;
+    const savedRelations = localStorage.getItem(`linkRelations-${userEmail ?? "local"}`);
     if (savedRelations) {
       setLinkRelations(JSON.parse(savedRelations));
     } else {
@@ -201,9 +230,11 @@ useEffect(() => {
 
   // Save relations to localStorage (per user)
   useEffect(() => {
-    if (!userEmail) return;
-    localStorage.setItem(`linkRelations-${userEmail}`, JSON.stringify(linkRelations));
-  }, [linkRelations, userEmail]);
+    if (account.user) return;
+    if (!userEmail && !localMode) return;
+    localStorage.setItem(`linkRelations-${userEmail ?? "local"}`, JSON.stringify(linkRelations));
+    persistMobileStorage().catch(error => console.error("Native save failed", error));
+  }, [linkRelations, userEmail, account.user]);
 
   // Apply dark mode
   useEffect(() => {
@@ -216,8 +247,20 @@ useEffect(() => {
 
   // Save data to storage whenever it changes (per user)
   useEffect(() => {
-    storage.set(data, userEmail);
-  }, [data, userEmail]);
+    if (account.user) saveAccount({ ...data, relations: linkRelations });
+    else { try { storage.set(data, userEmail); setStorageError(''); } catch (error) { setStorageError(error instanceof Error ? error.message : 'Changes could not be saved. Export a backup before closing.'); } }
+    syncDeadlines(data, account.user?.id || 'guest').catch(error => console.error("Deadline scheduling failed", error));
+  }, [data, userEmail, linkRelations, account.user]);
+
+  // Extension quick-save pages share localStorage with the organizer.
+  useEffect(() => {
+    if (!localMode || account.user) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'link-organizer-data') setData(storage.get(null));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [account.user]);
 
   // Helper to update data and ensure correct user context
   const updateData = useCallback((updater: (prev: AppData) => AppData) => {
@@ -298,6 +341,13 @@ useEffect(() => {
         title: "Folder updated",
         description: `"${name}" has been updated successfully.`,
       });
+    } else if (localMode) {
+      const now = new Date();
+      updateData(prev => ({ ...prev, folders: addFolderToParent(prev.folders, {
+        id: crypto.randomUUID(), name, parentId, links: [], subfolders: [],
+        createdAt: now, updatedAt: now, isExpanded: true
+      }, parentId) }));
+      toast({ title: 'Folder created' });
     } else {
       // Create new folder in Supabase
       const { data: user } = await supabase.auth.getUser();
@@ -344,6 +394,10 @@ useEffect(() => {
   };
 
   const handleShareFolder = (folderId: string) => {
+    if (localMode) {
+      toast({ title: 'Sharing requires a cloud connection', description: 'Your links are saved only in this browser.' });
+      return;
+    }
     const findFolder = (folders: FolderItem[], id: string): FolderItem | null => {
       for (const folder of folders) {
         if (folder.id === id) return folder;
@@ -375,6 +429,7 @@ useEffect(() => {
   };
 
   const handleDeleteFolder = (folderId: string) => {
+    if (!window.confirm("Delete this folder and all its links and subfolders?")) return;
     updateData(prev => ({
       ...prev,
       folders: findAndRemoveFolder(prev.folders, folderId)
@@ -389,25 +444,26 @@ useEffect(() => {
     setLinkDialog({ open: true, folderId });
   };
 
-  const handleSaveLink = async (name: string, url: string, folderId: string, dueDate?: Date | null) => {
+  const handleSaveLink = async (name: string, url: string, folderId: string, dueDate?: Date | null, importance: LinkItem['importance'] = 'normal', description = '', reminderMinutes?: number | null) => {
+    const target = allFolders(data.folders).find(item => item.folder.id === folderId)?.folder;
+    if (!target) throw new Error('Choose an existing folder.');
+    if (target.links.some(item => item.id !== linkDialog.link?.id && webUrl(item.url) === webUrl(url))) throw new Error('This link is already saved in that folder.');
     if (linkDialog.link) {
       // Edit existing link (local only, as per current logic)
-      updateData(prev => ({
-        ...prev,
-        folders: findAndUpdateFolder(prev.folders, folderId, (folder) => ({
-          ...folder,
-          links: folder.links.map(link =>
-            link.id === linkDialog.link!.id
-              ? { ...link, name, url, updatedAt: new Date(), dueDate }
-              : link
-          ),
-          updatedAt: new Date()
-        }))
-      }));
+      const edited = {...linkDialog.link, name, url, updatedAt:new Date(), dueDate, importance, description, reminderMinutes};
+      updateData(prev => ({...prev,folders:editLink(prev.folders,edited,folderId)}));
       toast({
         title: "Link updated",
         description: `"${name}" has been updated successfully.`,
       });
+    } else if (localMode) {
+      const now = new Date();
+      updateData(prev => ({ ...prev, folders: findAndUpdateFolder(prev.folders, folderId, folder => ({
+        ...folder, updatedAt: now, links: [...folder.links, {
+          id: crypto.randomUUID(), name, url, dueDate, importance, description, reminderMinutes, createdAt: now, updatedAt: now
+        }]
+      })) }));
+      toast({ title: 'Link added' });
     } else {
       // Create new link in Supabase
       const { data: user } = await supabase.auth.getUser();
@@ -446,6 +502,7 @@ useEffect(() => {
             {
               id: linkData.id, // Use only Supabase UUID
               name: linkData.name,
+              importance, description, reminderMinutes,
               url: linkData.url,
               createdAt: new Date(linkData.created_at),
               updatedAt: new Date(linkData.updated_at),
@@ -467,6 +524,7 @@ useEffect(() => {
   };
 
   const handleDeleteLink = (linkId: string, folderId: string) => {
+    if (!window.confirm("Delete this link?")) return;
     updateData(prev => ({
       ...prev,
       folders: findAndUpdateFolder(prev.folders, folderId, (folder) => ({
@@ -489,47 +547,54 @@ useEffect(() => {
   };
 
   const handleExportData = (): string => {
-    return storage.export(userEmail);
+    return JSON.stringify({ ...data, relations: linkRelations }, null, 2);
   };
 
   const handleImportData = (jsonData: string): boolean => {
+    try { jsonData = JSON.stringify(parseBackup(jsonData)); } catch { return false; }
+    if (account.user) {
+      try { const parsed = reviveData(JSON.parse(jsonData)); if (!Array.isArray(parsed.folders)) return false;
+        setData(ensureInbox({ ...defaultData, ...parsed })); setLinkRelations(parsed.relations || []); return true;
+      } catch { return false; }
+    }
     const success = storage.import(jsonData, userEmail);
     if (success) {
       setData(storage.get(userEmail));
+      const relations = JSON.parse(jsonData).relations || [];
+      setLinkRelations(relations);
+      localStorage.setItem('linkRelations-local', JSON.stringify(relations));
     }
     return success;
   };
 
   const handleClearData = () => {
+    if (account.user) { setData(ensureInbox({ ...defaultData, folders: [] })); setLinkRelations([]); return; }
     storage.clear(userEmail);
     setData(storage.get(userEmail));
   };
 
-  // Filter folders based on search query
-  const filteredFolders = React.useMemo(() => {
-    if (!searchQuery.trim()) return data.folders;
-    const filterFolder = (folder: FolderItem): FolderItem | null => {
-      const nameMatches = folder.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const linkMatches = folder.links.some(link => 
-        link.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        link.url.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-      const filteredSubfolders = folder.subfolders
-        .map(filterFolder)
-        .filter(Boolean) as FolderItem[];
-      if (nameMatches || linkMatches || filteredSubfolders.length > 0) {
-        return {
-          ...folder,
-          subfolders: filteredSubfolders,
-          isExpanded: true // Expand folders with matches
-        };
-      }
-      return null;
+  const inbox = data.folders.find(folder => folder.name.trim().toLowerCase() === 'inbox');
+  const inboxId = inbox?.id;
+  React.useEffect(() => {
+    if (!isMobileApp || !inboxId) return;
+    let disposed = false;
+    const receive = async () => {
+      const share = await NativeTools.takeShare();
+      if (disposed || !share.text) return;
+      const draft = sharedLink(share.text, share.title);
+      if (!draft) { toast({title: 'No link found', description: 'Share a web link starting with http or https.'}); return; }
+      setSettingsOpen(false);
+      setLinkDialog({open: true, folderId: inboxId, draft});
     };
-    return data.folders
-      .map(filterFolder)
-      .filter(Boolean) as FolderItem[];
-  }, [data.folders, searchQuery]);
+    const listener = NativeTools.addListener('shareReceived', () => { void receive(); });
+    void listener.then(receive).catch(() => toast({title: 'Unable to receive shared link'}));
+    return () => { disposed = true; void listener.then(handle => handle.remove()); };
+  }, [inboxId, toast]);
+
+  const filteredFolders = React.useMemo(
+    () => filterFolders(data.folders, searchQuery, importanceFilter),
+    [data.folders, searchQuery, importanceFilter]
+  );
 
   const handleCreateRelation = (sourceItem: { type: 'link' | 'folder'; id: string; name: string }) => {
     setRelationDialog({ open: true, sourceItem });
@@ -564,55 +629,59 @@ useEffect(() => {
       <header className="sticky top-0 z-50 w-full border-b border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
         <div className="container flex h-16 items-center px-4 gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-lg bg-gradient-primary flex items-center justify-center flex-shrink-0">
-              <Folder className="h-6 w-6 text-white" />
-            </div>
+            <BrandLogo className="h-10 w-10 flex-shrink-0" />
             <div className="min-w-0">
               <h1 
-                className="text-xl font-semibold text-foreground truncate cursor-pointer hover:text-primary transition-colors" 
-                onClick={() => setSettingsOpen(true)}
+                className="text-xl font-semibold text-foreground truncate"
               >
                 OrganizeMe
               </h1>
             </div>
           </div>
 
-          <div className="flex-1 mx-2 sm:mx-4 lg:mx-8">
+          {isMobileApp ? <div className="flex-1 flex justify-end">
+            <Button variant="ghost" size="icon" aria-label={mobileSearchOpen ? 'Close search' : 'Search links'} aria-expanded={mobileSearchOpen} onClick={() => { setMobileSearchOpen(!mobileSearchOpen); if (mobileSearchOpen) setSearchQuery(''); }}><Search className="h-5 w-5" /></Button>
+          </div> : <div className="flex-1 min-w-0 mx-2 sm:mx-4 lg:mx-8">
             <div className="flex items-center gap-2">
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-primary/60" />
                 <Input
+                  aria-label="Search links"
                   placeholder="Search..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 text-sm bg-primary/5 border-primary/20 focus:border-primary focus:ring-primary/20 placeholder:text-primary/50"
                 />
               </div>
-              <HeaderAuth onSettingsClick={() => setSettingsOpen(true)} showNameInsteadOfEmail={data.settings.showNameInsteadOfEmail} />
+
             </div>
-          </div>
+          </div>}
+          <HeaderAuth profile={data.settings} onProfileChange={profile => setData(previous => ({...previous, settings:{...previous.settings,...profile}}))} onSettingsClick={() => setSettingsOpen(true)} showNameInsteadOfEmail={data.settings.showNameInsteadOfEmail} />
         </div>
+        {isMobileApp && mobileSearchOpen && <div className="px-4 pb-3"><Input autoFocus aria-label="Search links" placeholder="Search links…" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { setMobileSearchOpen(false); setSearchQuery(''); } }} /></div>}
       </header>
 
+      {account.user && account.error && <div className="px-4 pt-3 text-sm" role="alert"><span className="text-destructive">Not saved: {account.error}</span><Button variant="link" onClick={() => flushAccount().catch(() => {})}>Retry save</Button><Button variant="link" onClick={()=>{if(window.confirm('Replace unsaved edits with the server copy? Export a backup from Settings first to keep your edits.')) void refreshAccount(true);}}>Load server copy</Button></div>}
+      {storageError && <p role="alert" className="p-3 text-destructive">{storageError}</p>}
       {/* Main Content */}
-      <main className="container px-4 py-6">
+      <main className={isMobileApp ? "w-full px-2 py-4" : "container px-4 py-6"}>
         {/* OrganizeMe Section */}
-        <Card className="p-6 bg-gradient-surface border-primary/10">
+        <Card className={`${isMobileApp ? "px-2 py-4" : "p-6"} bg-gradient-surface border-primary/10`}>
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-semibold text-foreground">My Links</h2>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSettingsOpen(true)}
-                className="hover:bg-primary/10"
-              >
-                <Settings className="h-5 w-5" />
-              </Button>
-            </div>
+            <h2 className="text-2xl font-semibold text-foreground">My Links</h2><Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground hover:text-primary" aria-label="My Note — write and save notes" title="My Note" onClick={() => setNotesOpen(true)}><span aria-hidden="true" className="text-2xl leading-none">📝</span></Button>
+
           </div>
           
-          <FolderTree
+          {!isMobileApp && <div className="flex flex-wrap items-center gap-2 mb-5" role="group" aria-label="Filter by importance">
+            <span className="text-sm text-muted-foreground mr-1">Importance</span>
+            {(['all', 'high', 'normal', 'low'] as const).map(level => (
+              <Button key={level} size="sm" variant={importanceFilter === level ? 'default' : 'outline'} aria-pressed={importanceFilter === level} onClick={() => setImportanceFilter(level)} className="capitalize">{level === 'all' ? 'All links' : level === 'normal' ? 'Medium' : level}</Button>
+            ))}
+            {localMode && inbox && <Button className="sm:ml-auto" size="sm" variant="outline" onClick={() => setLinkDialog({ open: true, folderId: inbox.id })}>Save to Inbox</Button>}
+          </div>}
+          {filteredFolders.length === 0 && (searchQuery.trim() || importanceFilter !== 'all') ? (
+            <div className="py-10 text-center"><p className="text-muted-foreground">No links match these filters.</p><Button variant="link" onClick={() => { setSearchQuery(''); setImportanceFilter('all'); }}>Clear filters</Button></div>
+          ) : <FolderTree
             folders={filteredFolders}
             onToggleFolder={handleToggleFolder}
             onCreateFolder={handleCreateFolder}
@@ -626,16 +695,18 @@ useEffect(() => {
             linkRelations={linkRelations}
             onDeleteRelation={handleDeleteRelation}
             // onSetPassword removed
-          />
+          />}
       {/* FolderPasswordDialog removed */}
         </Card>
 
         {/* Floating Action Button */}
         <FloatingActionButton
           onCreateFolder={() => handleCreateFolder()}
-          onCreateLink={() => setLinkDialog({ open: true, folderId: '' })}
+          onCreateLink={() => setLinkDialog({ open: true, folderId: inbox?.id || '' })}
         />
       </main>
+
+      <NotesDialog open={notesOpen} onClose={() => setNotesOpen(false)} notes={data.notes || []} onChange={notes => setData(previous => ({...previous, notes}))} />
 
       {/* Dialogs */}
       <FolderDialog
@@ -652,6 +723,7 @@ useEffect(() => {
         onClose={() => setLinkDialog({ open: false })}
         onSave={handleSaveLink}
         link={linkDialog.link}
+        draft={linkDialog.draft}
         folderId={linkDialog.folderId}
         folders={data.folders}
       />

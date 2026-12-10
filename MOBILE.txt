@@ -1,0 +1,27 @@
+ORGANIZEME — ANDROID / JAVA
+
+Android-only Capacitor project. Native entry point: MainActivity.java.
+The existing React interface runs inside Capacitor; this is not a rewrite of
+all screens into Java Android Views.
+
+BUILD
+Install Node.js 22+, Java 21 and Android SDK API 36/build-tools 36.0.0.
+Run npm ci, then npm run android:apk.
+Use JAVA_HOME and ANDROID_HOME if tools are installed in custom locations.
+The output is android/app/build/outputs/apk/debug/app-debug.apk.
+To open in Android Studio: npm run mobile:android.
+
+INSTALL
+Transfer the debug APK to an Android phone, open it, and allow installation
+from that file source if Android asks. This is a testing build, not a Play Store
+release. Keep the signing key for future updates. A release key is not configured.
+
+FEATURES
+Inbox, folders, links, importance filters, deadlines, per-link and daily native
+notifications, phone storage, native backup sharing, and OrganizeMe branding.
+
+LIMITS
+Phone data is stored locally. Desktop email accounts are not connected to mobile.
+Notifications need OS permission and may be delayed by battery restrictions.
+At most 63 link reminders plus one daily reminder are scheduled at once.
+The native app has not been tested on a physical phone in this session.

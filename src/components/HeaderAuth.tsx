@@ -1,7 +1,11 @@
+import type { Profile } from './EditProfileDialog';
+import { SupportMenuItems } from './SupportMenuItems';
+import { LocalAccountMenu } from './LocalAccountMenu';
+import { localMode } from '@/lib/local-mode';
 import React, { useState, useEffect } from 'react';
 import { LogIn, User, LogOut, Settings as SettingsIcon, MessageCircle, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,11 +16,13 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useToast } from '@/hooks/use-toast';
 
 interface HeaderAuthProps {
+  profile: Profile;
+  onProfileChange: (profile: Profile) => void;
   onSettingsClick: () => void;
   showNameInsteadOfEmail?: boolean;
 }
 
-export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNameInsteadOfEmail }) => {
+export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNameInsteadOfEmail, profile, onProfileChange }) => {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authTab, setAuthTab] = useState('login');
@@ -26,6 +32,7 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
   const { toast } = useToast();
 
   useEffect(() => {
+    if (localMode) return;
     // Get initial session
     const getSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -129,70 +136,39 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    toast({
-      title: "Signed out",
-      description: "You have been signed out successfully.",
-    });
+    const { error } = await supabase.auth.signOut();
+    if (error) { toast({ title: 'Sign out failed', description: error.message, variant: 'destructive' }); return; }
+    setUser(null);
+    toast({ title: 'Signed out', description: 'You have been signed out successfully.' });
   };
 
-  if (user) {
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="gap-2 hover:bg-accent/20">
-            <User className="h-4 w-4" />
-            <span className="hidden sm:inline truncate max-w-32">
-              {user.user_metadata?.full_name || 'Account'}
-            </span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onClick={onSettingsClick}>
-            <SettingsIcon className="h-4 w-4 mr-2" />
-            Settings
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
-            <LogOut className="h-4 w-4 mr-2" />
-            Sign Out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
-  }
+  if (localMode) return <LocalAccountMenu onSettingsClick={onSettingsClick} profile={profile} onProfileChange={onProfileChange} />;
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={() => window.open('mailto:sltanukifile@gmail.com?subject=OrganizeMe Feedback', '_blank')}
-          className="gap-2 hover:bg-primary/10"
-        >
-          <MessageCircle className="h-4 w-4" />
-          <span className="hidden sm:inline">Feedback</span>
-        </Button>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={() => toast({ title: "Rate OrganizeMe", description: "Feature coming soon!" })}
-          className="gap-2 hover:bg-primary/10"
-        >
-          <Star className="h-4 w-4" />
-          <span className="hidden sm:inline">Rate</span>
-        </Button>
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={() => setAuthDialogOpen(true)}
-          className="gap-2 border-primary/30 hover:bg-primary/10"
-        >
-          <LogIn className="h-4 w-4" />
-          Sign In
-        </Button>
-      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" aria-label="Open profile menu" className="gap-2 shrink-0 rounded-full border-primary/20">
+            <User className="h-5 w-5" />
+            <span className="hidden sm:inline">Profile</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel className="space-y-1">
+            <p className="truncate">{user ? user.user_metadata?.full_name || 'My profile' : 'Guest profile'}</p>
+            <p className="text-xs font-normal text-muted-foreground truncate">{user ? (showNameInsteadOfEmail ? 'Signed in' : user.email) : 'Saved in this browser'}</p>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <SupportMenuItems />
+          <DropdownMenuSeparator />
+          {user ? <DropdownMenuItem onSelect={handleSignOut} className="text-destructive focus:text-destructive"><LogOut className="h-4 w-4 mr-2" />Sign out</DropdownMenuItem>
+            : <DropdownMenuItem onSelect={() => setAuthDialogOpen(true)}><LogIn className="h-4 w-4 mr-2" />Sign in</DropdownMenuItem>}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onSettingsClick}>
+            <SettingsIcon className="h-4 w-4 mr-2" />Settings
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <Dialog open={authDialogOpen} onOpenChange={setAuthDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -200,7 +176,11 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
             <DialogTitle>Welcome to OrganizeMe</DialogTitle>
           </DialogHeader>
           
-          <Tabs value={authTab} onValueChange={setAuthTab}>
+          {localMode ? <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">You’re using OrganizeMe locally. Your links are saved in this browser.</p>
+            <p className="text-sm text-muted-foreground">Sign-in and account syncing need a working cloud connection, which hasn’t been configured for this version yet.</p>
+            <Button className="w-full" onClick={() => setAuthDialogOpen(false)}>Continue locally</Button>
+          </div> : <Tabs value={authTab} onValueChange={setAuthTab}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
@@ -276,7 +256,7 @@ export const HeaderAuth: React.FC<HeaderAuthProps> = ({ onSettingsClick, showNam
                 </Button>
               </form>
             </TabsContent>
-          </Tabs>
+          </Tabs>}
         </DialogContent>
       </Dialog>
     </>

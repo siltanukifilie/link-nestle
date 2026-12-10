@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { openExternalLink } from '@/lib/mobile';
+import React, { useState, useRef, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Link2, Plus, MoreVertical, Edit, Trash2, ExternalLink, Share2, GitBranch, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -52,7 +53,7 @@ const LinkNode: React.FC<{
   isLast: boolean;
 }> = ({ link, folderId, onEdit, onDelete, onCreateRelation, linkRelations, onDeleteRelation, level, isLast }) => {
   const handleOpenLink = () => {
-    window.open(link.url, '_blank', 'noopener,noreferrer');
+    void openExternalLink(link.url);
   };
 
   const getLinkRelations = () => {
@@ -68,35 +69,26 @@ const LinkNode: React.FC<{
   return (
     <div 
       className={cn(
-        "group flex items-center gap-2 p-3 hover:bg-surface transition-smooth cursor-pointer",
+        "group flex items-center gap-2 p-2 hover:bg-surface transition-smooth cursor-pointer",
         "animate-fade-in",
         !isLast && "border-b border-outline"
       )}
-      style={{ marginLeft: `${level * 20}px` }}
+      style={{ marginLeft: `${Math.min(level, 3) * 4}px` }}
     >
-      <div className="flex-1 min-w-0" onClick={handleOpenLink}>
-        <div className="flex items-center gap-2">
-          <p className="text-base font-medium text-foreground truncate">{link.name}</p>
-          {linkRelationsCount > 0 && (
-            <Badge variant="secondary" className="text-xs">
-              {linkRelationsCount} relations
-            </Badge>
-          )}
-        </div>
-        <p className="text-sm text-muted-foreground truncate">{link.url}</p>
-      </div>
-      <div className="opacity-0 group-hover:opacity-100 transition-smooth flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6"
-          onClick={handleOpenLink}
-        >
-          <ExternalLink className="h-3 w-3" />
-        </Button>
+      <button type="button" className="flex flex-1 min-w-0 items-center gap-2 text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={handleOpenLink}>
+        <Link2 aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+        <span className="min-w-0">
+          <span className="block text-base font-medium text-foreground truncate">{link.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span className="text-muted-foreground">{link.dueDate && !isNaN(new Date(link.dueDate).getTime()) ? `Due ${new Date(link.dueDate).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}` : 'No deadline'}</span>
+            <span className={cn('rounded-full px-2 py-0.5 font-medium', link.importance === 'high' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200' : link.importance === 'low' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200')}>{link.importance === 'high' ? 'High' : link.importance === 'low' ? 'Low' : 'Medium'}</span>
+          </span>
+        </span>
+      </button>
+      <div className="flex shrink-0 items-center gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-6 w-6">
+            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Options for ${link.name}`} title={`Options for ${link.name}`}>
               <MoreVertical className="h-3 w-3" />
             </Button>
           </DropdownMenuTrigger>
@@ -141,6 +133,13 @@ const FolderNode: React.FC<FolderNodeProps> = ({
   onDeleteRelation,
   level,
 }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout>>();
+  const longPressed = useRef(false);
+  const pressStart = useRef({x:0,y:0});
+  const cancelPress = () => { clearTimeout(pressTimer.current); };
+  useEffect(() => () => clearTimeout(pressTimer.current), []);
+
   const hasContent = folder.subfolders.length > 0 || folder.links.length > 0;
   
   const getFolderRelations = () => {
@@ -157,49 +156,50 @@ const FolderNode: React.FC<FolderNodeProps> = ({
     <div className="animate-fade-in">
       <div 
         className={cn(
-          "group flex items-center gap-2 p-3 rounded-lg hover:bg-surface-variant transition-smooth",
+          "group flex items-center gap-2 p-2 rounded-lg hover:bg-surface-variant transition-smooth",
           "cursor-pointer select-none border border-outline-variant"
         )}
-        style={{ marginLeft: `${level * 16}px` }}
+        style={{ marginLeft: `${Math.min(level, 3) * 4}px` }}
       >
-        <div className="flex items-center gap-2 flex-1" onClick={() => onToggleFolder(folder.id)}>
-          {hasContent && (
-            folder.isExpanded ? (
-              <ChevronDown className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="h-5 w-5 text-muted-foreground" />
-            )
-          )}
+        <button type="button" aria-label={`${folder.isExpanded ? 'Collapse' : 'Expand'} ${folder.name}`} aria-expanded={!!folder.isExpanded} className="flex min-w-0 items-center gap-2 flex-1 text-left select-none touch-pan-y rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onPointerDown={event=>{if(event.button!==0)return;cancelPress();longPressed.current=false;pressStart.current={x:event.clientX,y:event.clientY};pressTimer.current=setTimeout(()=>{longPressed.current=true;setMenuOpen(true);},550);}}
+          onPointerMove={event=>{if(Math.hypot(event.clientX-pressStart.current.x,event.clientY-pressStart.current.y)>10)cancelPress();}}
+          onPointerUp={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress}
+          onContextMenu={event=>{event.preventDefault();cancelPress();longPressed.current=true;setMenuOpen(true);}}
+          onClick={event=>{if(longPressed.current && event.detail!==0){longPressed.current=false;return;}onToggleFolder(folder.id);}}
+          onKeyDown={event=>{if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();setMenuOpen(true);}}}
+        >
           {folder.isExpanded ? (
             <FolderOpen className="h-6 w-6 text-accent" />
           ) : (
             <Folder className="h-6 w-6 text-accent" />
           )}
-          <div className="flex items-center gap-2">
-            <span className="text-base font-medium text-foreground">{folder.name}</span>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="truncate text-base font-medium text-foreground" title={folder.name}>{folder.name}</span>
             {folderRelationsCount > 0 && (
               <Badge variant="secondary" className="text-xs">
                 {folderRelationsCount} relations
               </Badge>
             )}
           </div>
-          <span className="text-xs text-muted-foreground">
+          <span className="hidden sm:inline shrink-0 text-xs text-muted-foreground">
             ({folder.links.length} links, {folder.subfolders.length} folders)
           </span>
-        </div>
+        </button>
         
-        <div className="opacity-0 group-hover:opacity-100 transition-smooth flex items-center gap-1">
+        <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             className="h-7 w-7"
+            aria-label={`Add link to ${folder.name}`}
             onClick={() => onCreateLink(folder.id)}
           >
             <Plus className="h-4 w-4" />
           </Button>
-          <DropdownMenu>
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-7 w-7">
+              <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Options for ${folder.name}`}>
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

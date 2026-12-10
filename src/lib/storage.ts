@@ -1,10 +1,15 @@
+import { persistMobileStorage } from './mobile';
+import { localMode } from './local-mode';
 export interface LinkItem {
   id: string;
   name: string;
   url: string;
+  description?: string;
+  importance?: 'low' | 'normal' | 'high';
   createdAt: Date;
   updatedAt: Date;
   dueDate?: Date | null;
+  reminderMinutes?: number | null;
 }
 
 export interface FolderItem {
@@ -18,9 +23,21 @@ export interface FolderItem {
   isExpanded?: boolean;
 }
 
+export interface NoteItem {
+  id: string; title: string; text: string; color: 'yellow' | 'green' | 'blue' | 'pink' | 'purple'; createdAt: string; updatedAt: string;
+}
+
 export interface AppData {
+  notes?: NoteItem[];
   folders: FolderItem[];
   settings: {
+    linkSort?: 'original'|'title'|'newest'|'deadline'|'importance';
+    profileName?: string;
+    profilePhoto?: string;
+    deadlineReminders?: boolean;
+    deadlineLeadMinutes?: number;
+    reminderEnabled?: boolean;
+    reminderTime?: string;
     darkMode: boolean;
     email: string | null;
     syncEnabled: boolean;
@@ -43,6 +60,19 @@ export const defaultData: AppData = {
 };
 
 
+export function ensureInbox(data: AppData): AppData {
+  if (!localMode) return data;
+  if (data.folders.some(folder => folder.name.trim().toLowerCase() === 'inbox')) return data;
+  const now = new Date();
+  return { ...data, folders: [{
+    id: crypto.randomUUID(), name: 'Inbox', parentId: null, links: [], subfolders: [],
+    createdAt: now, updatedAt: now, isExpanded: true
+  }, ...data.folders] };
+}
+
+
+const unreadableKeys = new Set<string>();
+
 export const storage = {
   get(email: string | null = null): AppData {
     try {
@@ -50,13 +80,14 @@ export const storage = {
       if (data) {
         const parsed = JSON.parse(data);
         // Convert date strings back to Date objects
-        const convertDates = (item: any) => {
+        const convertDates = (item: FolderItem) => {
           if (item.createdAt) item.createdAt = new Date(item.createdAt);
           if (item.updatedAt) item.updatedAt = new Date(item.updatedAt);
           if (item.links) {
-            item.links.forEach((link: any) => {
+            item.links.forEach((link: LinkItem) => {
               link.createdAt = new Date(link.createdAt);
               link.updatedAt = new Date(link.updatedAt);
+              if (link.dueDate) link.dueDate = new Date(link.dueDate);
             });
           }
           if (item.subfolders) {
@@ -64,19 +95,23 @@ export const storage = {
           }
         };
         parsed.folders.forEach(convertDates);
-        return { ...defaultData, ...parsed };
+        return ensureInbox({ ...defaultData, ...parsed });
       }
     } catch (error) {
+      unreadableKeys.add(getStorageKey(email));
       console.error('Failed to load data from localStorage:', error);
     }
-    return defaultData;
+    return ensureInbox({ ...defaultData, folders: [], settings: { ...defaultData.settings } });
   },
 
   set(data: AppData, email: string | null = null): void {
+    if (unreadableKeys.has(getStorageKey(email))) throw new Error('Saved data could not be read. It has been preserved. Restore a valid backup or recover the existing browser storage before continuing.');
     try {
       localStorage.setItem(getStorageKey(email), JSON.stringify(data));
+      persistMobileStorage().catch(error => console.error("Native save failed", error));
     } catch (error) {
       console.error('Failed to save data to localStorage:', error);
+      throw new Error('Changes could not be saved. Export a backup before closing the app.');
     }
   },
 
@@ -89,6 +124,13 @@ export const storage = {
     try {
       const data = JSON.parse(jsonData);
       if (data && typeof data === 'object') {
+        const key = getStorageKey(email);
+        if (unreadableKeys.has(key)) {
+          // Preserve the original before an explicitly requested restore.
+          const original = localStorage.getItem(key);
+          if (original !== null) localStorage.setItem(`${key}-recovery-${Date.now()}`, original);
+          unreadableKeys.delete(key);
+        }
         this.set({ ...defaultData, ...data }, email);
         return true;
       }
@@ -100,6 +142,8 @@ export const storage = {
 
   clear(email: string | null = null): void {
     localStorage.removeItem(getStorageKey(email));
+    unreadableKeys.delete(getStorageKey(email));
+    persistMobileStorage().catch(error => console.error("Native clear failed", error));
   },
 };
 

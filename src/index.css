@@ -143,3 +143,14 @@ All colors MUST be HSL.
     @apply bg-background text-foreground;
   }
 }
+.native-mobile body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.native-mobile input, .native-mobile select, .native-mobile textarea { font-size: 16px; }
+
+.native-mobile .app-dialog {
+  top: calc(var(--viewport-top, 0px) + 8px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  max-height: calc(var(--viewport-height, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  border-radius: 12px;
+}
+.native-mobile .app-dialog input { min-width: 0; max-width: 100%; }

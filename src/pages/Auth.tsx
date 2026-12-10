@@ -1,3 +1,4 @@
+import { BrandLogo } from '@/components/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -177,11 +178,9 @@ const Auth = () => {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex items-center justify-center mb-4">
-            <div className="p-3 bg-primary/10 rounded-lg">
-              <Link2 className="w-8 h-8 text-primary" />
-            </div>
+            <BrandLogo className="h-16 w-16" />
           </div>
-          <CardTitle className="text-2xl font-bold">Link Organizer</CardTitle>
+          <CardTitle className="text-2xl font-bold">OrganizeMe</CardTitle>
           <CardDescription>
             Sign in to sync your folders and links across devices
           </CardDescription>

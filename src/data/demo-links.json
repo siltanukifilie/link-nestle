@@ -1,0 +1,182 @@
+[
+  {
+    "name": "Scholarship",
+    "links": [
+      [
+        "KAUST — Computer Science Fellowship",
+        "https://cs.kaust.edu.sa/study/prospective-students",
+        "International MS/PhD applicants, including Ethiopians, may apply subject to academic and English requirements. Admitted students normally receive the KAUST Fellowship. Funding: https://admissions.kaust.edu.sa/fees-funding"
+      ],
+      [
+        "CMU-Africa — Mastercard Foundation Scholars",
+        "https://www.africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html",
+        "Technology master's programs: IT, Electrical and Computer Engineering, and Engineering AI. African applicants, including Ethiopians, must meet admission and scholarship selection criteria."
+      ],
+      [
+        "Chevening Ethiopia — next application round",
+        "https://www.chevening.org/scholarship/ethiopia/",
+        "Ethiopian applicants can select eligible one-year taught UK master's courses, including computing. Applications were closed when checked on 13 October 2026; monitor the next round."
+      ],
+      [
+        "Türkiye Scholarships — computing and engineering",
+        "https://www.turkiyeburslari.gov.tr/scholarshipsprograms",
+        "Citizens of all countries, including Ethiopia, can apply subject to age, grades and program requirements. Select an available computing/engineering course. Annual application windows apply."
+      ],
+      [
+        "CyberMACS — Applied Cybersecurity Master's",
+        "https://cybermacs.eu/admission-requirements-and-documents/",
+        "International Erasmus Mundus cybersecurity program. Applicants need a relevant recognized degree and English proficiency; scholarship selection is competitive. Check the next intake and current scholarship call."
+      ]
+    ]
+  },
+  {
+    "name": "Jobs",
+    "links": [
+      [
+        "Canonical — Ubuntu Software Engineer",
+        "https://canonical.com/careers/6707824/ubuntu-software-engineer-remote",
+        "Remote worldwide software engineering role; check current vacancy and requirements."
+      ],
+      [
+        "Canonical — Cloud Software Engineer",
+        "https://job-boards.greenhouse.io/canonical/jobs/3062022",
+        "Cloud sustaining engineering role listed as home based worldwide; check current vacancy."
+      ],
+      [
+        "Google — software and computing job listings",
+        "https://www.google.com/about/careers/applications/jobs/results",
+        "Official job search. Filter by software engineering, location, and experience. Work authorization varies by role."
+      ],
+      [
+        "Safaricom Ethiopia — career vacancies",
+        "https://www.safaricom.et/en/work-with-us/careers/vacancies",
+        "Official Ethiopian employer vacancy portal. Look for technology, IT, data, and software roles; availability changes."
+      ],
+      [
+        "Automattic — engineering careers",
+        "https://automattic.com/work-with-us/",
+        "Official careers page for distributed technology roles; check role requirements and hiring locations."
+      ]
+    ]
+  },
+  {
+    "name": "Grants",
+    "links": [
+      [
+        "UNICEF Venture Fund — open-source technology",
+        "https://www.unicefventurefund.org/",
+        "Funding for eligible private technology startups in UNICEF programme countries, with an open-source prototype. Check live calls and company eligibility."
+      ],
+      [
+        "NLnet — open technology grants",
+        "https://nlnet.nl/funding.html",
+        "Funding for open software, hardware, data and standards. Each fund has separate eligibility; EU-supported funds require a European dimension."
+      ],
+      [
+        "Sovereign Tech Fund — digital infrastructure",
+        "https://www.sovereign.tech/programs/fund",
+        "Support for open digital base technologies. Review technical scope and application requirements."
+      ],
+      [
+        "Open Technology Fund — Internet Freedom Fund",
+        "https://www.opentech.fund/funds/internet-freedom-fund/",
+        "Support for internet freedom technology, applied research and digital security. Check current application availability."
+      ],
+      [
+        "Internet Society Foundation — research grants",
+        "https://www.isocfoundation.org/grant-programme/research-grant-programme/",
+        "Research support for understanding the Internet and its value. Review the current call, applicant requirements and deadlines."
+      ]
+    ]
+  },
+  {
+    "name": "Hackathons",
+    "links": [
+      [
+        "Devpost — online and in-person hackathons",
+        "https://devpost.com/hackathons",
+        "Browse technology hackathons; filter for online participation and read each event's eligibility."
+      ],
+      [
+        "Major League Hacking — upcoming events",
+        "https://www.mlh.com/events",
+        "Upcoming student developer events. Check age, student status, location and registration rules."
+      ],
+      [
+        "HackerEarth — hackathons and challenges",
+        "https://www.hackerearth.com/challenges/",
+        "Technology and programming challenges; each event has its own rules and deadline."
+      ],
+      [
+        "Devfolio — technology hackathons",
+        "https://devfolio.co/hackathons",
+        "Discover developer hackathons and read individual event requirements."
+      ],
+      [
+        "ETHGlobal — blockchain hackathons",
+        "https://ethglobal.com/events",
+        "Ethereum and blockchain developer events. Check online/on-site format and event eligibility."
+      ]
+    ]
+  },
+  {
+    "name": "My File",
+    "links": [
+      [
+        "Sample Project Proposal — Google Docs",
+        "https://docs.google.com/document/d/1a-PsPoY8eQw9-rZbURI_bWcW2njfPPQpM7Wl2hwXLG8/edit",
+        "Public sample template shared by Smartsheet. Not a personal document."
+      ],
+      [
+        "Software Project Proposal — Google Docs",
+        "https://docs.google.com/document/d/11pg7ToGPJcZfhetDhLzDnCYh6tEL-GUJEmHHVN7-xKg/edit",
+        "Public software project proposal template shared by Smartsheet."
+      ],
+      [
+        "Database Project Proposal — Google Docs",
+        "https://docs.google.com/document/d/11gWQS9-tOBbn5e-BtsGwsD1u4lwfLEXFnHCU99qiH6k/edit",
+        "Public database project proposal template shared by Smartsheet."
+      ],
+      [
+        "Startup Budget Sample — Google Sheets",
+        "https://docs.google.com/spreadsheets/d/1jTPmwqZ18rtG-L1zXKSjLasnDAbA9gQoYFeF93qBAKk/edit",
+        "Public startup budgeting template from Atlanta Ventures. Make your own copy to edit."
+      ],
+      [
+        "Personal Budget Template — Google Sheets",
+        "https://docs.google.com/spreadsheets/d/1rUwFQbid_EVvpfln8iaItWaMMrEw3vFJeEj34LRf1Hw/edit",
+        "Public sample budget spreadsheet. Make your own copy to edit."
+      ]
+    ]
+  },
+  {
+    "name": "Important Information",
+    "links": [
+      [
+        "Harvard CS50 — Computer Science Course",
+        "https://www.youtube.com/watch?v=gmuTjeQUbTM",
+        "Computer science foundations and programming; Harvard CS50 course published on YouTube."
+      ],
+      [
+        "Python — Full Course for Beginners",
+        "https://www.youtube.com/watch?v=rfscVS0vtbw",
+        "freeCodeCamp tutorial covering Python programming fundamentals."
+      ],
+      [
+        "Git and GitHub — Beginner Crash Course",
+        "https://www.youtube.com/watch?v=RGOj5yH7evk",
+        "freeCodeCamp introduction to version control and collaboration."
+      ],
+      [
+        "SQL — Full Database Course",
+        "https://www.youtube.com/watch?v=HXV3zeQKqGY",
+        "freeCodeCamp tutorial on relational databases and SQL."
+      ],
+      [
+        "JavaScript — Full Beginner Course",
+        "https://www.youtube.com/watch?v=PkZNo7MFNFg",
+        "freeCodeCamp introduction to JavaScript programming."
+      ]
+    ]
+  }
+]

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDatabase } from '../server/database.mjs';
+import { createServer } from '../server/index.mjs';
+import { validData } from '../server/validate-data.mjs';
+import { serverConfig } from '../server/config.mjs';
+assert.throws(()=>serverConfig({NODE_ENV:'production'}),/HTTPS/);
+assert.throws(()=>serverConfig({NODE_ENV:'production',ORGANIZEME_ORIGINS:'http://example.com'}),/HTTPS/);
+assert.throws(()=>serverConfig({NODE_ENV:'production',ORGANIZEME_ORIGINS:'https://example.com',ORGANIZEME_ENABLE_DEMO:'true'}),/Demo/);
+const config=serverConfig({NODE_ENV:'production',ORGANIZEME_ORIGINS:'https://organize.example.com'});
+const dir=mkdtempSync(join(tmpdir(),'organizeme-production-'));
+const db=openDatabase(join(dir,'data.sqlite'));
+const server=createServer(db,config);
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const base=`http://127.0.0.1:${server.address().port}`;
+const request=(path,body,origin=config.origins[0],cookie)=>fetch(base+'/api'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:typeof body==='string'?body:JSON.stringify(body)});
+try {
+ assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n,0,'No demo account on fresh production install');
+ assert.equal((await request('/login','{')).status,400);
+ assert.equal((await request('/login',null)).status,400);
+ assert.equal((await request('/login',{padding:'x'.repeat(17000)})).status,413);
+ assert.equal((await request('/login',{},'http://localhost:8081')).status,403);
+ assert.equal((await request('/login',{},'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).status,403);
+ const credentials={email:'owner@example.com',password:'Production-test-password!'};
+ assert.equal((await request('/register',credentials)).status,201);
+ assert.equal((await request('/login',credentials)).status,403);
+ db.prepare("UPDATE users SET status='approved'").run();
+ const login=await request('/login',credentials);
+ assert.equal(login.status,200);
+ const cookie=login.headers.get('set-cookie');
+ for(const value of ['HttpOnly','SameSite=Strict','Secure']) assert.ok(cookie.includes(value));
+ assert.equal((await fetch(base+'/api/data',{headers:{Cookie:cookie.split(';')[0]}})).status,200);
+ await request('/logout',{},config.origins[0],cookie.split(';')[0]);
+ assert.equal((await fetch(base+'/api/data',{headers:{Cookie:cookie.split(';')[0]}})).status,401);
+ console.log('PASS: production origin restrictions, demo disabled, malformed input, manual approval, secure cookies and session revocation.');
+} finally {await new Promise(resolve=>server.close(resolve));db.close();rmSync(dir,{recursive:true,force:true});}
+
+const data={settings:{},relations:[],folders:[{id:'one',name:'Inbox',links:[{id:'two',name:'Link',url:'https://example.com'}],subfolders:[]}]};
+assert.equal(validData(data),true);
+assert.equal(validData({...data,notes:[{id:'note',title:'bad',text:'text',color:'invalid'}]}),false);
+assert.equal(validData({...data,folders:[...data.folders,...data.folders]}),false);
+data.folders[0].links[0].url='javascript:alert(1)';
+assert.equal(validData(data),false);
+console.log('PASS: payload validation rejects unsafe URLs, duplicate IDs and invalid notes.');

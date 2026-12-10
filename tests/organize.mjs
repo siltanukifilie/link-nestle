@@ -1,0 +1,32 @@
+import {createRequire} from 'node:module';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url),{build}=createRequire(require.resolve('vite'))('esbuild');
+const dir=await mkdtemp(join(tmpdir(),'organizeme-organize-'));
+try {
+ await build({entryPoints:['src/lib/organize.ts'],bundle:true,platform:'node',format:'esm',outfile:join(dir,'organize.mjs')});
+ const {bulkLinks,editLink,sortFolders}=await import(pathToFileURL(join(dir,'organize.mjs')));
+ const link=(id,name,url,dueDate=null,importance='normal')=>({id,name,url,dueDate,importance,createdAt:'2026-01-01',updatedAt:'2026-01-01'});
+ const a=link('a','Zebra','https://example.com',null,'low'),b=link('b','Alpha','https://other.com','2027-01-01','high');
+ const folders=[{id:'one',name:'One',links:[a,b],subfolders:[]},{id:'two',name:'Two',links:[],subfolders:[{id:'nested',name:'Nested',links:[],subfolders:[]}]}];
+ const original=JSON.stringify(folders);
+ assert.equal(sortFolders(folders,'deadline')[0].links[0].id,'b');
+ assert.equal(sortFolders(folders,'importance')[0].links[0].id,'b');
+ assert.equal(sortFolders(folders,'title')[0].links[0].id,'b');
+ const moved=editLink(folders,{...a,name:'Edited'},'nested');
+ assert.equal(moved[0].links.length,1);assert.equal(moved[1].subfolders[0].links[0].name,'Edited');
+ assert.throws(()=>editLink(folders,link('new','Duplicate','https://example.com/'),'one'),/already saved/);
+ const bulk=bulkLinks(folders,new Set(['a','b']),'move','nested');
+ assert.equal(bulk[0].links.length,0);assert.equal(bulk[1].subfolders[0].links.length,2);
+ assert.equal(bulkLinks(folders,new Set(['a']),'importance','high')[0].links[0].importance,'high');
+ assert.equal(bulkLinks(folders,new Set(['a']),'delete','')[0].links.length,1);
+ assert.throws(()=>bulkLinks(folders,new Set(['a']),'move','missing'));
+ const duplicates=[...folders,{id:'three',name:'Three',links:[link('c','Copy','https://example.com/')],subfolders:[]}];
+ assert.throws(()=>bulkLinks(duplicates,new Set(['a']),'move','three'),/duplicate/);
+ assert.throws(()=>bulkLinks(duplicates,new Set(['a','c']),'move','nested'),/duplicate/);
+ assert.equal(JSON.stringify(folders),original);
+ console.log('PASS: sorting, undated links last, nested moves, bulk importance/delete, normalized duplicates, atomic move rejection, source immutability.');
+}finally{await rm(dir,{recursive:true,force:true});}

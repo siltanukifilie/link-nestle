@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -56,6 +56,24 @@ export const SharingDialog: React.FC<SharingDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [remoteFolderId, setRemoteFolderId] = useState<string | null>(getMappedFolderId(folderId));
 
+  const loadCollaborators = useCallback(async (id?: string) => {
+    const fid = id ?? remoteFolderId;
+    if (!fid) return;
+    try {
+      const { data, error } = await supabase
+        .from('folder_collaborators')
+        .select('*')
+        .eq('folder_id', fid)
+        .order('invited_at', { ascending: false });
+
+      if (error) throw error;
+      setCollaborators(data || []);
+    } catch (error) {
+      console.error('Error loading collaborators:', error);
+      toast.error('Failed to load collaborators');
+    }
+  }, [remoteFolderId]);
+
   useEffect(() => {
     const initRemote = async () => {
       if (!open) return;
@@ -81,29 +99,12 @@ export const SharingDialog: React.FC<SharingDialogProps> = ({
       }
     };
     initRemote();
-  }, [open, folderId]);
+  }, [open, folderId, loadCollaborators]);
 
   useEffect(() => {
     setLocalIsShared(isShared);
   }, [isShared]);
 
-  const loadCollaborators = async (id?: string) => {
-    const fid = id ?? remoteFolderId;
-    if (!fid) return;
-    try {
-      const { data, error } = await supabase
-        .from('folder_collaborators')
-        .select('*')
-        .eq('folder_id', fid)
-        .order('invited_at', { ascending: false });
-
-      if (error) throw error;
-      setCollaborators(data || []);
-    } catch (error) {
-      console.error('Error loading collaborators:', error);
-      toast.error('Failed to load collaborators');
-    }
-  };
 
   const handleSharingToggle = async (checked: boolean) => {
     setIsLoading(true);

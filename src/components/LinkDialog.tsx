@@ -13,9 +13,10 @@ import { Link2, ExternalLink } from 'lucide-react';
 
 interface LinkDialogProps {
   open: boolean;
-  onClose: () => void;
-  onSave: (name: string, url: string, folderId: string, dueDate?: Date | null) => void;
+  onClose: () => void | Promise<void>;
+  onSave: (name: string, url: string, folderId: string, dueDate?: Date | null, importance?: LinkItem['importance'], description?: string, reminderMinutes?: number | null) => void;
   link?: LinkItem | null;
+  draft?: {name: string; url: string};
   folderId?: string;
   folders: FolderItem[];
 }
@@ -57,9 +58,13 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
   onClose,
   onSave,
   link,
+  draft,
   folderId,
   folders,
 }) => {
+  const [importance, setImportance] = useState<LinkItem['importance']>('normal');
+  const [description, setDescription] = useState('');
+  const [reminder, setReminder] = useState('default');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [selectedFolderId, setSelectedFolderId] = useState('');
@@ -73,13 +78,16 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
 
   useEffect(() => {
     if (open) {
-      setName(link?.name || '');
-      setUrl(link?.url || '');
+      setImportance(link?.importance || 'normal');
+      setDescription(link?.description || '');
+      setReminder(link?.reminderMinutes === null ? 'off' : link?.reminderMinutes === undefined ? 'default' : String(link.reminderMinutes));
+      setName(link?.name || draft?.name || '');
+      setUrl(link?.url || draft?.url || '');
       setSelectedFolderId(folderId || '');
       setDueDate(link?.dueDate ? new Date(link.dueDate) : null);
-      setErrors({});
+      setErrors({});setSaveError('');
     }
-  }, [open, link, folderId]);
+  }, [open, link, folderId, draft]);
 
   const validateForm = (): boolean => {
     const newErrors: { name?: string; url?: string; folder?: string } = {};
@@ -102,12 +110,17 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const [saving,setSaving] = useState(false);
+  const [saveError,setSaveError] = useState('');
+  const handleSave = async () => {
+    if(saving)return;
     if (!validateForm()) return;
 
     const normalizedUrl = normalizeUrl(url.trim());
-    onSave(name.trim(), normalizedUrl, selectedFolderId, dueDate);
+    setSaving(true); setSaveError('');
+    try { await onSave(name.trim(), normalizedUrl, selectedFolderId, dueDate, importance, description, reminder === 'off' ? null : reminder === 'default' ? undefined : Number(reminder));
     onClose();
+    } catch(error) { setSaveError((error as Error).message); } finally {setSaving(false);}
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -137,7 +150,7 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md animate-scale-in">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Link2 className="h-5 w-5 text-primary" />
@@ -223,35 +236,29 @@ export const LinkDialog: React.FC<LinkDialogProps> = ({
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="link-due-date">Due Date (optional)</Label>
-          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant={dueDate ? 'outline' : 'secondary'}
-                className="w-full justify-start text-left font-normal"
-                onClick={() => setCalendarOpen((v) => !v)}
-                type="button"
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {dueDate ? dueDate.toLocaleDateString() : <span>Pick a date</span>}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-auto p-0">
-              <Calendar
-                mode="single"
-                selected={dueDate ?? undefined}
-                onSelect={handleDueDateChange}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
+          <Label htmlFor="link-importance">Importance</Label>
+          <select id="link-importance" className="w-full rounded-md border bg-background p-2" value={importance} onChange={e => setImportance(e.target.value as LinkItem['importance'])}>
+            <option value="low">Low</option><option value="normal">Medium</option><option value="high">High</option>
+          </select>
+          <Label htmlFor="link-description">Description (optional)</Label>
+          <Input id="link-description" value={description} onChange={e => setDescription(e.target.value)} />
+          <Label htmlFor="link-due-date">Deadline (optional, local time)</Label>
+          <Input id="link-due-date" type="datetime-local" value={dueDate && !isNaN(dueDate.getTime()) ? new Date(dueDate.getTime() - dueDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} onChange={e => setDueDate(e.target.value ? new Date(e.target.value) : null)} />
+          <Label htmlFor="link-notification">Notification for this link</Label>
+          <select id="link-notification" className="w-full rounded-md border bg-background p-2" value={reminder} onChange={e => setReminder(e.target.value)}>
+            <option value="default">Use reminder time from Settings</option><option value="off">Off for this link</option>
+            <option value="5">5 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option>
+          </select>
+          <p className="text-xs text-muted-foreground">Requires a deadline and enabled deadline notifications in Settings. Notifications are delivered by the mobile app or Chrome extension.</p>
         </div>
 
+        {saveError&&<p role="alert" className="text-sm text-destructive">{saveError}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button 
+            disabled={saving}
             onClick={handleSave}
             className="bg-gradient-primary hover:bg-gradient-primary/90"
           >
